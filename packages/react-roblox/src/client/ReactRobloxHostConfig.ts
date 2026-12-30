@@ -18,6 +18,7 @@
  * @module ReactRobloxHostConfig
  */
 
+import { getTextOptions } from '@nrbx/react';
 import * as ReactGlobals from '@nrbx/react-globals';
 import { console } from '@nrbx/react-shared';
 import type * as ReactRobloxComponentTreeModule from './ReactRobloxComponentTree';
@@ -172,6 +173,7 @@ function resetAfterCommit(_containerInfo: Instance): void {
 
 interface InternalInstanceHandle {
 	key?: string;
+	type?: unknown;
 	return_?: InternalInstanceHandle;
 }
 
@@ -263,16 +265,50 @@ function shouldSetTextContent(_type: string, _props: Record<string, unknown>): b
 }
 
 /**
- * Not supported — Roblox doesn't have standalone text nodes.
+ * Creates a transparent `TextLabel` for a HostText fiber. Roblox has no
+ * standalone text nodes, so text instances are materialised as GUI instances.
  */
 function createTextInstance(
-	_text: string,
+	text: string,
 	_rootContainerInstance: Instance,
 	_hostContext: string,
-	_internalInstanceHandle: object
-): undefined {
-	unimplemented('createTextInstance');
-	return undefined;
+	internalInstanceHandle: InternalInstanceHandle
+): Instance {
+	const textInstance = new Instance('TextLabel');
+	textInstance.Text = text;
+	textInstance.BackgroundTransparency = 1;
+	textInstance.BorderSizePixel = 0;
+
+	const parentType = internalInstanceHandle.return_?.type;
+	const options = getTextOptions(typeIs(parentType, 'string') ? parentType : 'Frame');
+	textInstance.Font = options.font;
+	textInstance.TextSize = options.textSize;
+	textInstance.TextColor3 = options.textColor;
+	textInstance.TextXAlignment = options.textXAlignment;
+	textInstance.TextYAlignment = options.textYAlignment;
+	textInstance.TextWrapped = options.textWrapped;
+	if (options.autoSize) {
+		textInstance.AutomaticSize = Enum.AutomaticSize.XY;
+	}
+
+	if (internalInstanceHandle.key) {
+		textInstance.Name = internalInstanceHandle.key;
+	} else {
+		let currentHandle = internalInstanceHandle.return_;
+		while (currentHandle) {
+			if (currentHandle.key) {
+				textInstance.Name = currentHandle.key;
+				break;
+			}
+			currentHandle = currentHandle.return_;
+		}
+	}
+
+	const ComponentTree = getComponentTree();
+	ComponentTree.precacheFiberNode(internalInstanceHandle as never, textInstance);
+	ComponentTree.updateFiberProps(textInstance, { Text: text });
+
+	return textInstance;
 }
 
 //  Timeout scheduling
@@ -360,16 +396,18 @@ function hideInstance(_instance: Instance): void {
 	unimplemented('hideInstance');
 }
 
-function hideTextInstance(_textInstance: Instance): void {
-	unimplemented('hideTextInstance');
+function hideTextInstance(textInstance: Instance): void {
+	(textInstance as TextLabel).Visible = false;
 }
 
 function unhideInstance(_instance: Instance, _props: Record<string, unknown>): void {
 	unimplemented('unhideInstance');
 }
 
-function unhideTextInstance(_textInstance: Instance, _text: string): void {
-	unimplemented('unhideTextInstance');
+function unhideTextInstance(textInstance: Instance, text: string): void {
+	const label = textInstance as TextLabel;
+	label.Text = text;
+	label.Visible = true;
 }
 
 //  Container clearing
@@ -388,8 +426,9 @@ function resetTextContent(_instance: Instance): void {
 	// Not applicable in Roblox (text is rendered as TextLabel children)
 }
 
-function commitTextUpdate(_textInstance: Instance, _oldText: string, _newText: string): void {
-	// Not applicable in Roblox (no standalone HostText fibres)
+function commitTextUpdate(textInstance: Instance, _oldText: string, newText: string): void {
+	(textInstance as TextLabel).Text = newText;
+	getComponentTree().updateFiberProps(textInstance, { Text: newText });
 }
 
 //  Commit-phase mutation
