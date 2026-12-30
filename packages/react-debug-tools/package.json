@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-debug-tools",
-	"version": "19.0.13",
+	"version": "19.0.14",
 	"description": "React Debug Tools bindings for Roblox",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",
@@ -11,6 +11,6 @@
 		"url": "https://github.com/ninjaninja140/rbxts-react.git"
 	},
 	"dependencies": {
-		"@nrbx/react": "^19.0.13"
+		"@nrbx/react": "^19.0.14"
 	}
 }

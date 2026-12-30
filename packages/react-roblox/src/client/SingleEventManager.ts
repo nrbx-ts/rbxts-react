@@ -83,7 +83,7 @@ export class SingleEventManager {
 	public connectPropertyChange(key: string, listener: Listener | undefined): void {
 		let event: RBXScriptSignal;
 		try {
-			event = (this.instance.GetPropertyChangedSignal as (prop: string) => RBXScriptSignal)(key);
+			event = this.instance.GetPropertyChangedSignal(key as 'Name');
 		} catch (e) {
 			throw `Cannot get changed signal on property "${key}": ${e}`;
 		}
