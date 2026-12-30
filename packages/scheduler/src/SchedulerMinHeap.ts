@@ -22,7 +22,7 @@ type Heap = Array<HeapNode | undefined>;
  * @param node - The node to insert.
  */
 export function push(heap: Heap, node: HeapNode): void {
-	const index = heap.size() + 1;
+	const index = heap.size();
 	heap[index] = node;
 	siftUp(heap, node, index);
 }
@@ -34,7 +34,7 @@ export function push(heap: Heap, node: HeapNode): void {
  * @returns The top node, or `undefined` if the heap is empty.
  */
 export function peek(heap: Heap): HeapNode | undefined {
-	return heap[1];
+	return heap[0];
 }
 
 /**
@@ -44,17 +44,18 @@ export function peek(heap: Heap): HeapNode | undefined {
  * @returns The top node, or `undefined` if the heap is empty.
  */
 export function pop(heap: Heap): HeapNode | undefined {
-	const first = heap[1];
+	const first = heap[0];
 	if (first === undefined) {
 		return undefined;
 	}
 
-	const last = heap[heap.size()];
-	heap[heap.size()] = undefined;
+	const lastIndex = heap.size() - 1;
+	const last = heap[lastIndex];
+	heap[lastIndex] = undefined;
 
 	if (last !== undefined && last !== first) {
-		heap[1] = last;
-		siftDown(heap, last, 1);
+		heap[0] = last;
+		siftDown(heap, last, 0);
 	}
 
 	return first;
@@ -81,8 +82,8 @@ function compare(a: HeapNode, b: HeapNode): number {
 function siftUp(heap: Heap, node: HeapNode, i: number): void {
 	let index = i;
 
-	while (index > 1) {
-		const parentIndex = math.floor(index / 2);
+	while (index > 0) {
+		const parentIndex = math.floor((index - 1) / 2);
 		const parent = heap[parentIndex];
 
 		if (parent !== undefined && compare(parent, node) > 0) {
@@ -109,7 +110,7 @@ function siftDown(heap: Heap, node: HeapNode, i: number): void {
 	let index = i;
 
 	while (index < length) {
-		const leftIndex = index * 2;
+		const leftIndex = index * 2 + 1;
 		const left = heap[leftIndex];
 		const rightIndex = leftIndex + 1;
 		const right = heap[rightIndex];

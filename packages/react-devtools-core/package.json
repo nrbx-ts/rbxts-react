@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-devtools-core",
-	"version": "19.0.11",
+	"version": "19.0.12",
 	"description": "React DevTools Core bindings for Roblox",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",
@@ -11,8 +11,8 @@
 		"url": "https://github.com/ninjaninja140/rbxts-react.git"
 	},
 	"dependencies": {
-		"@nrbx/react": "^19.0.11",
-		"@nrbx/react-debug-tools": "^19.0.11",
-		"@nrbx/react-globals": "^19.0.11"
+		"@nrbx/react": "^19.0.12",
+		"@nrbx/react-debug-tools": "^19.0.12",
+		"@nrbx/react-globals": "^19.0.12"
 	}
 }
