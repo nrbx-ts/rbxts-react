@@ -33,7 +33,23 @@ import { createCursor, pop, push } from './ReactFiberStack.new';
 import type { StackCursor } from './ReactFiberStack.new';
 import { ClassComponent, ContextProvider } from './ReactWorkTags';
 import type { ContextDependency, Fiber, Lanes, Update } from './types';
-import * as ReactUpdateQueue from './ReactUpdateQueue.new';
+import type * as ReactUpdateQueueModule from './ReactUpdateQueue.new';
+
+let ReactUpdateQueueCached: typeof ReactUpdateQueueModule | undefined;
+function getReactUpdateQueue(): typeof ReactUpdateQueueModule {
+	if (ReactUpdateQueueCached === undefined) {
+		const parent = (script as ModuleScript).Parent;
+		if (parent === undefined) {
+			error('Expected module parent to exist.');
+		}
+		const child = parent.FindFirstChild('ReactUpdateQueue.new');
+		if (child === undefined || !child.IsA('ModuleScript')) {
+			error("Expected sibling module 'ReactUpdateQueue.new' to exist.");
+		}
+		ReactUpdateQueueCached = require(child as ModuleScript) as typeof ReactUpdateQueueModule;
+	}
+	return ReactUpdateQueueCached;
+}
 
 // Luau has no `Number.MAX_SAFE_INTEGER`; the upstream `typeof` check compares
 // against the JS constant, so we replicate its value here.
@@ -49,8 +65,8 @@ const isPrimaryRenderer = () => HostConfig.isPrimaryRenderer;
 // imports, so either side can observe a partially-initialized module table.
 // Forwarding at call time is what keeps both directions safe.
 const createUpdate = (eventTime: number, lane: number, payload?: any, callback?: (...args: Array<any>) => any) =>
-	ReactUpdateQueue.createUpdate(eventTime, lane, payload, callback);
-const ForceUpdate = () => ReactUpdateQueue.ForceUpdate;
+	getReactUpdateQueue().createUpdate(eventTime, lane, payload, callback);
+const ForceUpdate = () => getReactUpdateQueue().ForceUpdate;
 
 const valueCursor: StackCursor<unknown> = createCursor<unknown>(undefined);
 

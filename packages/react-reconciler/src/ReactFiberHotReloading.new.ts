@@ -27,8 +27,8 @@ import type { ReactElement, ReactNodeList } from '@nrbx/react-shared';
 
 import { SyncLane, NoTimestamp } from './ReactFiberLane';
 import type { Instance } from './ReactFiberHostConfig';
-import * as ReactFiberWorkLoop from './ReactFiberWorkLoop.new';
-import * as ReactFiberReconciler from './ReactFiberReconciler';
+import type * as ReactFiberWorkLoopModule from './ReactFiberWorkLoop.new';
+import type * as ReactFiberReconcilerModule from './ReactFiberReconciler';
 import * as ReactFiberContext from './ReactFiberContext.new';
 import {
 	ClassComponent,
@@ -45,6 +45,37 @@ import type { Fiber, FiberRoot } from './types';
 // Symbol constants pulled out once so the hot path avoids re-indexing the
 // shared symbol table.
 const { REACT_FORWARD_REF_TYPE, REACT_LAZY_TYPE, REACT_MEMO_TYPE } = ReactSymbols;
+
+// These two modules sit in a static require cycle through ReactFiber.new, so
+// they are loaded lazily on first use (after the module graph has finished loading).
+let ReactFiberWorkLoopCached: typeof ReactFiberWorkLoopModule | undefined;
+let ReactFiberReconcilerCached: typeof ReactFiberReconcilerModule | undefined;
+
+function requireSibling(moduleName: string): unknown {
+	const parent = (script as ModuleScript).Parent;
+	if (parent === undefined) {
+		error('Expected module parent to exist.');
+	}
+	const child = parent.FindFirstChild(moduleName);
+	if (child === undefined || !child.IsA('ModuleScript')) {
+		error(`Expected sibling module '${moduleName}' to exist.`);
+	}
+	return require(child as ModuleScript);
+}
+
+function getReactFiberWorkLoop(): typeof ReactFiberWorkLoopModule {
+	if (ReactFiberWorkLoopCached === undefined) {
+		ReactFiberWorkLoopCached = requireSibling('ReactFiberWorkLoop.new') as typeof ReactFiberWorkLoopModule;
+	}
+	return ReactFiberWorkLoopCached;
+}
+
+function getReactFiberReconciler(): typeof ReactFiberReconcilerModule {
+	if (ReactFiberReconcilerCached === undefined) {
+		ReactFiberReconcilerCached = requireSibling('ReactFiberReconciler') as typeof ReactFiberReconcilerModule;
+	}
+	return ReactFiberReconcilerCached;
+}
 
 /** A family tracks the latest implementation of a hot-reloadable type. */
 export interface Family {
@@ -213,8 +244,9 @@ export function scheduleRefresh(root: FiberRoot, update: RefreshUpdate): void {
 			return;
 		}
 		const { staleFamilies, updatedFamilies } = update;
-		ReactFiberWorkLoop.flushPassiveEffects();
-		ReactFiberWorkLoop.flushSync(() => {
+		const WorkLoop = getReactFiberWorkLoop();
+		WorkLoop.flushPassiveEffects();
+		WorkLoop.flushSync(() => {
 			scheduleFibersWithFamiliesRecursively(root.current, updatedFamilies, staleFamilies);
 		}, undefined);
 	}
@@ -228,9 +260,11 @@ export function scheduleRoot(root: FiberRoot, element: ReactNodeList): void {
 			// We'll delete this with _renderSubtree code path later.
 			return;
 		}
-		ReactFiberWorkLoop.flushPassiveEffects();
-		ReactFiberWorkLoop.flushSync(() => {
-			ReactFiberReconciler.updateContainer(element, root, undefined, undefined);
+		const WorkLoop = getReactFiberWorkLoop();
+		const Reconciler = getReactFiberReconciler();
+		WorkLoop.flushPassiveEffects();
+		WorkLoop.flushSync(() => {
+			Reconciler.updateContainer(element, root, undefined, undefined);
 		}, undefined);
 	}
 }
@@ -276,7 +310,7 @@ function scheduleFibersWithFamiliesRecursively(
 			fiber._debugNeedsRemount = true;
 		}
 		if (needsRemount || needsRender) {
-			ReactFiberWorkLoop.scheduleUpdateOnFiber(fiber, SyncLane, NoTimestamp);
+			getReactFiberWorkLoop().scheduleUpdateOnFiber(fiber, SyncLane, NoTimestamp);
 		}
 		if (child !== undefined && !needsRemount) {
 			scheduleFibersWithFamiliesRecursively(child, updatedFamilies, staleFamilies);

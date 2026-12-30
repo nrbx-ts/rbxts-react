@@ -20,7 +20,23 @@
  */
 
 import type { SerializedValue, BuilderNode } from './types';
-import { BaseBuilder } from './base';
+import type * as BaseModule from './base';
+
+let BaseModuleCached: typeof BaseModule | undefined;
+function getBaseBuilderCtor(): typeof BaseModule.BaseBuilder {
+	if (BaseModuleCached === undefined) {
+		const parent = (script as ModuleScript).Parent;
+		if (parent === undefined) {
+			error('Expected module parent to exist.');
+		}
+		const child = parent.FindFirstChild('base');
+		if (child === undefined || !child.IsA('ModuleScript')) {
+			error("Expected sibling module 'base' to exist.");
+		}
+		BaseModuleCached = require(child as ModuleScript) as typeof BaseModule;
+	}
+	return BaseModuleCached.BaseBuilder;
+}
 
 // Serialize: Roblox value → JSON-safe representation
 
@@ -166,7 +182,8 @@ export function deserializeProperty(value: SerializedValue): unknown {
  * @param node - The serialized builder node.
  * @returns A fully reconstructed `BaseBuilder` tree.
  */
-export function fromTable(node: BuilderNode): BaseBuilder {
+export function fromTable(node: BuilderNode): BaseModule.BaseBuilder {
+	const BaseBuilder = getBaseBuilderCtor();
 	const builder = new BaseBuilder(node.type);
 
 	if (node.key !== undefined) {
