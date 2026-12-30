@@ -229,7 +229,7 @@ let ReactFiberWorkLoop:
 function getSiblingModule(moduleName: string): unknown {
 	const parent = (script as ModuleScript).Parent;
 	invariant(parent !== undefined, 'Expected module parent to exist.');
-	const runtime = (_G as unknown as Record<string, { import(context: unknown, module: unknown, name: string): unknown }>)[
+	const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
 		script as unknown as string
 	];
 	invariant(runtime !== undefined, 'Expected roblox-ts runtime library in _G.');

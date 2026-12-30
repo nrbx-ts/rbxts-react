@@ -88,7 +88,7 @@ function shouldSuspend(fiber: any): boolean {
 function getSiblingModule(moduleName: string): unknown {
 	const parent = (script as ModuleScript).Parent;
 	ReactShared.invariant(parent !== undefined, 'Expected module parent to exist.');
-	const runtime = (_G as unknown as Record<string, { import(context: unknown, module: unknown, name: string): unknown }>)[
+	const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
 		script as unknown as string
 	];
 	ReactShared.invariant(runtime !== undefined, 'Expected roblox-ts runtime library in _G.');

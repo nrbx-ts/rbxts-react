@@ -29,7 +29,7 @@ function getBaseBuilderCtor(): typeof BaseModule.BaseBuilder {
 		if (parent === undefined) {
 			error('Expected module parent to exist.');
 		}
-		const runtime = (_G as unknown as Record<string, { import(context: unknown, module: unknown, name: string): unknown }>)[
+		const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
 			script as unknown as string
 		];
 		if (runtime === undefined) {
