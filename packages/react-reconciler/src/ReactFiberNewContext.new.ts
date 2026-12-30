@@ -42,13 +42,17 @@ function getReactUpdateQueue(): typeof ReactUpdateQueueModule {
 		if (parent === undefined) {
 			error('Expected module parent to exist.');
 		}
-		const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
-			script as unknown as string
-		];
+		const child = parent.FindFirstChild('ReactUpdateQueue.new');
+		if (child === undefined || !child.IsA('ModuleScript')) {
+			error("Expected sibling module 'ReactUpdateQueue.new' to exist.");
+		}
+		const moduleScript = child as ModuleScript;
+		const runtime = (_G as unknown as Record<string, unknown>)[script as unknown as string];
 		if (runtime === undefined) {
 			error('Expected roblox-ts runtime library in _G.');
 		}
-		ReactUpdateQueueCached = runtime.import(script, parent, 'ReactUpdateQueue.new') as typeof ReactUpdateQueueModule;
+		(_G as unknown as Record<string, unknown>)[moduleScript as unknown as string] = runtime;
+		ReactUpdateQueueCached = require(moduleScript) as typeof ReactUpdateQueueModule;
 	}
 	return ReactUpdateQueueCached;
 }

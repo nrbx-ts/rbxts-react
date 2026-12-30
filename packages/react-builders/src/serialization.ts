@@ -29,13 +29,17 @@ function getBaseBuilderCtor(): typeof BaseModule.BaseBuilder {
 		if (parent === undefined) {
 			error('Expected module parent to exist.');
 		}
-		const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
-			script as unknown as string
-		];
+		const child = parent.FindFirstChild('base');
+		if (child === undefined || !child.IsA('ModuleScript')) {
+			error("Expected sibling module 'base' to exist.");
+		}
+		const moduleScript = child as ModuleScript;
+		const runtime = (_G as unknown as Record<string, unknown>)[script as unknown as string];
 		if (runtime === undefined) {
 			error('Expected roblox-ts runtime library in _G.');
 		}
-		BaseModuleCached = runtime.import(script, parent, 'base') as typeof BaseModule;
+		(_G as unknown as Record<string, unknown>)[moduleScript as unknown as string] = runtime;
+		BaseModuleCached = require(moduleScript) as typeof BaseModule;
 	}
 	return BaseModuleCached.BaseBuilder;
 }

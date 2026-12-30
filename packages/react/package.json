@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react",
-	"version": "19.0.7",
+	"version": "19.0.8",
 	"description": "React 19 bindings for Roblox with Tailwind CSS, HTML elements, and text-as-children",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",

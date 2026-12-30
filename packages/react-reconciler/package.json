@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-reconciler",
-	"version": "19.0.6",
+	"version": "19.0.7",
 	"description": "React 19 fiber reconciler for Roblox, ported to roblox-ts",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",

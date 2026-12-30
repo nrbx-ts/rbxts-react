@@ -43,13 +43,17 @@ export function getRendererLazy(): RendererModule {
 		if (parent === undefined) {
 			error('Expected module parent to exist.');
 		}
-		const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
-			script as unknown as string
-		];
+		const child = parent.FindFirstChild('renderer');
+		if (child === undefined || !child.IsA('ModuleScript')) {
+			error("Expected sibling module 'renderer' to exist.");
+		}
+		const moduleScript = child as ModuleScript;
+		const runtime = (_G as unknown as Record<string, unknown>)[script as unknown as string];
 		if (runtime === undefined) {
 			error('Expected roblox-ts runtime library in _G.');
 		}
-		cachedRendererModule = runtime.import(script, parent, 'renderer') as RendererModule;
+		(_G as unknown as Record<string, unknown>)[moduleScript as unknown as string] = runtime;
+		cachedRendererModule = require(moduleScript) as RendererModule;
 	}
 
 	return cachedRendererModule;

@@ -212,13 +212,17 @@ function initializeClassComponentUpdater(): void {
 	if (parent === undefined) {
 		error('Expected module parent to exist.');
 	}
-	const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
-		script as unknown as string
-	];
+	const child = parent.FindFirstChild('ReactFiberWorkLoop.new');
+	if (child === undefined || !child.IsA('ModuleScript')) {
+		error("Expected sibling module 'ReactFiberWorkLoop.new' to exist.");
+	}
+	const moduleScript = child as ModuleScript;
+	const runtime = (_G as unknown as Record<string, unknown>)[script as unknown as string];
 	if (runtime === undefined) {
 		error('Expected roblox-ts runtime library in _G.');
 	}
-	const reactFiberWorkLoop = runtime.import(script, parent, 'ReactFiberWorkLoop.new') as {
+	(_G as unknown as Record<string, unknown>)[moduleScript as unknown as string] = runtime;
+	const reactFiberWorkLoop = require(moduleScript) as {
 		requestEventTime: () => number;
 		requestUpdateLane: (fiber: Fiber) => Lanes;
 		scheduleUpdateOnFiber: (fiber: Fiber, lane: Lanes, eventTime: number) => void;

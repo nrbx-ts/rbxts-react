@@ -49,11 +49,13 @@ let ReactFiberWorkLoop: { popRenderLanes: (fiber: Fiber) => void } | undefined;
 function getSiblingModule(moduleName: string): unknown {
 	const parent = (script as ModuleScript).Parent;
 	invariant(parent !== undefined, 'Expected module parent to exist.');
-	const runtime = (_G as unknown as Record<string, { import: (context: unknown, module: unknown, name: string) => unknown }>)[
-		script as unknown as string
-	];
+	const child = parent.FindFirstChild(moduleName);
+	invariant(child?.IsA('ModuleScript') === true, "Expected sibling module '%s' to exist.", moduleName);
+	const moduleScript = child as ModuleScript;
+	const runtime = (_G as unknown as Record<string, unknown>)[script as unknown as string];
 	invariant(runtime !== undefined, 'Expected roblox-ts runtime library in _G.');
-	return runtime.import(script, parent, moduleName);
+	(_G as unknown as Record<string, unknown>)[moduleScript as unknown as string] = runtime;
+	return require(moduleScript);
 }
 
 function popRenderLanes(fiber: Fiber): void {
