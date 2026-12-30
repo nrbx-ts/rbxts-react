@@ -140,11 +140,11 @@ function makeReactRobloxRoot(internalRoot: FiberRoot): RootType {
 	const root = {
 		_internalRoot: internalRoot,
 
-		render(children: unknown): void {
+		render: (children: unknown): void => {
 			ReactFiberReconciler.updateContainer(children as ReactNodeList, root._internalRoot, undefined);
 		},
 
-		unmount(): void {
+		unmount: (): void => {
 			const container = root._internalRoot.containerInfo as Instance;
 
 			ReactFiberReconciler.flushSync(() => {

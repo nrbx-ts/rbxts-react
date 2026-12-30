@@ -53,121 +53,121 @@ export type InternalInstanceHandle = Fiber;
  * reference them without casting.
  */
 export interface HostConfigAPI {
-	getRootHostContext(rootContainer: Container): HostContext;
-	getChildHostContext(parentHostContext: HostContext, type: Type, rootContainerInstance: Container): HostContext;
-	getPublicInstance(instance: Instance): PublicInstance;
+	getRootHostContext: (rootContainer: Container) => HostContext;
+	getChildHostContext: (parentHostContext: HostContext, type: Type, rootContainerInstance: Container) => HostContext;
+	getPublicInstance: (instance: Instance) => PublicInstance;
 
-	prepareForCommit(containerInfo: Container): unknown;
-	resetAfterCommit(containerInfo: Container): void;
-	beforeActiveInstanceBlur?(): void;
-	afterActiveInstanceBlur?(): void;
+	prepareForCommit: (containerInfo: Container) => unknown;
+	resetAfterCommit: (containerInfo: Container) => void;
+	beforeActiveInstanceBlur?: () => void;
+	afterActiveInstanceBlur?: () => void;
 
-	createInstance(
+	createInstance: (
 		type: Type,
 		props: Props,
 		rootContainerInstance: Container,
 		hostContext: HostContext,
 		internalInstanceHandle: InternalInstanceHandle
-	): Instance;
-	appendInitialChild(parent: Instance, child: Instance): void;
-	finalizeInitialChildren(
+	) => Instance;
+	appendInitialChild: (parent: Instance, child: Instance) => void;
+	finalizeInitialChildren: (
 		instance: Instance,
 		type: Type,
 		props: Props,
 		rootContainer: Container,
 		hostContext: HostContext
-	): boolean;
+	) => boolean;
 
-	prepareUpdate(
+	prepareUpdate: (
 		instance: Instance,
 		type: Type,
 		oldProps: Props,
 		newProps: Props,
 		rootContainer: Container,
 		hostContext: HostContext
-	): defined;
-	shouldSetTextContent(type: Type, props: Props): boolean;
-	createTextInstance(
+	) => defined;
+	shouldSetTextContent: (type: Type, props: Props) => boolean;
+	createTextInstance: (
 		text: string,
 		rootContainer: Container,
 		hostContext: HostContext,
 		internalInstanceHandle: InternalInstanceHandle
-	): TextInstance;
+	) => TextInstance;
 
-	scheduleTimeout(fn: () => void, delay: number): defined;
-	cancelTimeout(id: defined): void;
+	scheduleTimeout: (fn: () => void, delay: number) => defined;
+	cancelTimeout: (id: defined) => void;
 
-	commitMount(instance: Instance, type: Type, newProps: Props, internalInstanceHandle: InternalInstanceHandle): void;
-	commitUpdate(
+	commitMount: (instance: Instance, type: Type, newProps: Props, internalInstanceHandle: InternalInstanceHandle) => void;
+	commitUpdate: (
 		instance: Instance,
 		updatePayload: defined[],
 		type: Type,
 		oldProps: Props,
 		newProps: Props,
 		internalInstanceHandle: InternalInstanceHandle
-	): void;
-	appendChild(parent: Instance, child: Instance | TextInstance): void;
-	appendChildToContainer(container: Container, child: Instance | TextInstance): void;
-	insertBefore(parent: Instance, child: Instance | TextInstance, beforeChild: Instance | TextInstance): void;
-	insertInContainerBefore(
+	) => void;
+	appendChild: (parent: Instance, child: Instance | TextInstance) => void;
+	appendChildToContainer: (container: Container, child: Instance | TextInstance) => void;
+	insertBefore: (parent: Instance, child: Instance | TextInstance, beforeChild: Instance | TextInstance) => void;
+	insertInContainerBefore: (
 		container: Container,
 		child: Instance | TextInstance,
 		beforeChild: Instance | TextInstance
-	): void;
-	removeChild(parent: Instance, child: Instance | TextInstance): void;
-	removeChildFromContainer(container: Container, child: Instance | TextInstance): void;
-	clearContainer(container: Container): void;
-	preparePortalMount(containerInfo: Container): void;
+	) => void;
+	removeChild: (parent: Instance, child: Instance | TextInstance) => void;
+	removeChildFromContainer: (container: Container, child: Instance | TextInstance) => void;
+	clearContainer: (container: Container) => void;
+	preparePortalMount: (containerInfo: Container) => void;
 
-	resetTextContent?(instance: Instance | Container): void;
-	commitTextUpdate?(textInstance: TextInstance, oldText: string, newText: string): void;
+	resetTextContent?: (instance: Instance | Container) => void;
+	commitTextUpdate?: (textInstance: TextInstance, oldText: string, newText: string) => void;
 
-	hideInstance?(instance: Instance): void;
-	hideTextInstance?(textInstance: TextInstance): void;
-	unhideInstance?(instance: Instance, props: Props): void;
-	unhideTextInstance?(textInstance: TextInstance, text: string): void;
+	hideInstance?: (instance: Instance) => void;
+	hideTextInstance?: (textInstance: TextInstance) => void;
+	unhideInstance?: (instance: Instance, props: Props) => void;
+	unhideTextInstance?: (textInstance: TextInstance, text: string) => void;
 
-	createContainerChildSet?(container: Container): ChildSet;
-	finalizeContainerChildren?(container: Container, newChildren: ChildSet): void;
+	createContainerChildSet?: (container: Container) => ChildSet;
+	finalizeContainerChildren?: (container: Container, newChildren: ChildSet) => void;
 
-	canHydrateInstance?(instance: Instance, type: Type, props: Props): Instance | undefined;
-	canHydrateTextInstance?(instance: Instance, text: string): TextInstance | undefined;
-	canHydrateSuspenseInstance?(instance: SuspenseInstance): SuspenseInstance | undefined;
-	getFirstHydratableChild?(parentInstance: Container): HydratableInstance | undefined;
-	getNextHydratableSibling?(instance: HydratableInstance): HydratableInstance | undefined;
-	getNextHydratableInstanceAfterSuspenseInstance?(suspenseInstance: SuspenseInstance): HydratableInstance | undefined;
-	hydrateInstance?(
+	canHydrateInstance?: (instance: Instance, type: Type, props: Props) => Instance | undefined;
+	canHydrateTextInstance?: (instance: Instance, text: string) => TextInstance | undefined;
+	canHydrateSuspenseInstance?: (instance: SuspenseInstance) => SuspenseInstance | undefined;
+	getFirstHydratableChild?: (parentInstance: Container) => HydratableInstance | undefined;
+	getNextHydratableSibling?: (instance: HydratableInstance) => HydratableInstance | undefined;
+	getNextHydratableInstanceAfterSuspenseInstance?: (suspenseInstance: SuspenseInstance) => HydratableInstance | undefined;
+	hydrateInstance?: (
 		instance: Instance,
 		type: Type,
 		props: Props,
 		rootContainerInstance: Container,
 		hostContext: HostContext,
 		internalInstanceHandle: InternalInstanceHandle
-	): defined;
-	hydrateTextInstance?(
+	) => defined;
+	hydrateTextInstance?: (
 		textInstance: TextInstance,
 		text: string,
 		internalInstanceHandle: InternalInstanceHandle
-	): boolean;
-	hydrateSuspenseInstance?(suspenseInstance: SuspenseInstance, internalInstanceHandle: InternalInstanceHandle): void;
-	didNotMatchHydratedContainerTextInstance?(
+	) => boolean;
+	hydrateSuspenseInstance?: (suspenseInstance: SuspenseInstance, internalInstanceHandle: InternalInstanceHandle) => void;
+	didNotMatchHydratedContainerTextInstance?: (
 		parentContainer: Container,
 		textInstance: TextInstance,
 		text: string
-	): void;
-	didNotMatchHydratedTextInstance?(
+	) => void;
+	didNotMatchHydratedTextInstance?: (
 		parentType: Type,
 		parentProps: Props,
 		parentInstance: Instance,
 		textInstance: TextInstance,
 		text: string
-	): void;
-	isSuspenseInstancePending?(instance: SuspenseInstance): boolean;
-	isSuspenseInstanceFallback?(instance: SuspenseInstance): boolean;
-	registerSuspenseInstanceRetry?(instance: SuspenseInstance, callback: () => void): void;
-	commitHydratedSuspenseInstance?(suspenseInstance: SuspenseInstance): void;
-	clearSuspenseBoundary?(parentInstance: Instance, suspenseInstance: SuspenseInstance): void;
-	clearSuspenseBoundaryFromContainer?(container: Container, suspenseInstance: SuspenseInstance): void;
+	) => void;
+	isSuspenseInstancePending?: (instance: SuspenseInstance) => boolean;
+	isSuspenseInstanceFallback?: (instance: SuspenseInstance) => boolean;
+	registerSuspenseInstanceRetry?: (instance: SuspenseInstance, callback: () => void) => void;
+	commitHydratedSuspenseInstance?: (suspenseInstance: SuspenseInstance) => void;
+	clearSuspenseBoundary?: (parentInstance: Instance, suspenseInstance: SuspenseInstance) => void;
+	clearSuspenseBoundaryFromContainer?: (container: Container, suspenseInstance: SuspenseInstance) => void;
 
 	makeClientId?: () => unknown;
 
