@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-reconciler",
-	"version": "19.0.15",
+	"version": "19.0.16",
 	"description": "React 19 fiber reconciler for Roblox, ported to roblox-ts",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",
@@ -11,9 +11,9 @@
 		"url": "https://github.com/ninjaninja140/rbxts-react.git"
 	},
 	"dependencies": {
-		"@nrbx/react": "^19.0.15",
-		"@nrbx/react-globals": "^19.0.15",
-		"@nrbx/react-shared": "^19.0.15",
-		"@nrbx/scheduler": "^19.0.15"
+		"@nrbx/react": "^19.0.16",
+		"@nrbx/react-globals": "^19.0.16",
+		"@nrbx/react-shared": "^19.0.16",
+		"@nrbx/scheduler": "^19.0.16"
 	}
 }

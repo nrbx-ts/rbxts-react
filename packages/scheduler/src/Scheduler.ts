@@ -173,7 +173,7 @@ function workLoop(hasTimeRemaining: boolean, initialTime: number): boolean {
 			const continuationCallback = callback(didUserCallbackTimeout);
 			currentTime = getCurrentTime();
 
-			if (continuationCallback !== undefined) {
+			if (typeOf(continuationCallback) === "function") {
 				// Task wants to continue — restore callback.
 				currentTask.callback = continuationCallback;
 			} else {
