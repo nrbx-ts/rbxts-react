@@ -33,7 +33,9 @@ jobs:
         run: yarn install --immutable
 
       - name: Build
-        run: npx rbxtsc --type package
+        run: |
+          npx rbxtsc --type package
+          node scripts/rewrite-package-imports.js
 
       - name: Publish packages
         env:

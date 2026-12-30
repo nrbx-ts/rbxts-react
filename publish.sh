@@ -15,6 +15,7 @@ publish_order=(
   "@nrbx/react-roblox"
   "@nrbx/react-builders"
 )
+node scripts/rewrite-package-imports.js
 for name in "${publish_order[@]}"; do
   echo "Publishing $name"
   npm publish "./out/${name#@nrbx/}" --access public

@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-shared",
-	"version": "19.0.1",
+	"version": "19.0.2",
 	"description": "Shared runtime internals for @nrbx/react (symbols, invariants, error handling, host-config shims)",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",

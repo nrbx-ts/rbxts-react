@@ -10,5 +10,8 @@
 		"roblox-ts": "^3.0.0",
 		"typescript": "^6.0.3"
 	},
+	"scripts": {
+		"build": "rbxtsc --type package && node scripts/rewrite-package-imports.js"
+	},
 	"packageManager": "yarn@4.18.0"
 }

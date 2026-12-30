@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-roblox",
-	"version": "19.0.3",
+	"version": "19.0.4",
 	"description": "React DOM bindings for Roblox",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",

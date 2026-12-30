@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-devtools",
-	"version": "19.0.1",
+	"version": "19.0.2",
 	"description": "Connect to React DevTools by importing",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",
