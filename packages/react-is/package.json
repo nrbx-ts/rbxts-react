@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-is",
-	"version": "19.0.12",
+	"version": "19.0.13",
 	"description": "Type-checking utilities for React elements",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",

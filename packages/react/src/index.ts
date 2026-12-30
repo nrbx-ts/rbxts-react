@@ -304,16 +304,25 @@ export function createElement(elementType: unknown, config?: unknown, ...childre
 	}
 
 	const processedChildren: unknown[] = [];
+	const textCapableParent = isTextCapableParent(resolvedTag);
+	const textParts: string[] = [];
 	for (const child of children) {
 		const childType = type(child);
-		if ((childType === 'string' || childType === 'number') && !isTextCapableParent(resolvedTag)) {
-			processedChildren[processedChildren.size()] = coreCreateElement(
-				'TextLabel',
-				createTextElement(child as string | number, resolvedTag)
-			);
+		if (childType === 'string' || childType === 'number') {
+			if (textCapableParent) {
+				textParts.push(tostring(child));
+			} else {
+				processedChildren[processedChildren.size()] = coreCreateElement(
+					'TextLabel',
+					createTextElement(child as string | number, resolvedTag)
+				);
+			}
 		} else {
 			processedChildren[processedChildren.size()] = child;
 		}
+	}
+	if (textParts.size() > 0) {
+		mergedConfig.Text = textParts.join('');
 	}
 
 	applyStyleChildren(processedChildren, mergedConfig);

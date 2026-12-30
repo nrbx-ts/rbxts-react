@@ -545,6 +545,9 @@ export function updateProperties(domElement: HostInstance, updatePayload: Update
  * @param domElement - Instance being removed from the tree.
  */
 export function cleanupHostComponent(domElement: HostInstance): void {
+	if (!typeIs(domElement, 'Instance')) {
+		return;
+	}
 	instanceToEventManager.delete(domElement);
 	instanceToBindings.delete(domElement);
 	cleanupDragResize(domElement);

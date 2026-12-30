@@ -331,6 +331,9 @@ function insertInContainerBefore(container: Instance, child: Instance, beforeChi
 }
 
 function removeChild(_parentInstance: Instance, child: Instance): void {
+	if (!typeIs(child, 'Instance')) {
+		return;
+	}
 	recursivelyUncacheFiberNode(child);
 	getReactRobloxComponent().cleanupHostComponent(child);
 	child.Parent = undefined;
