@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-globals",
-	"version": "19.0.1",
+	"version": "19.0.2",
 	"description": "Access React's global environment variables",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",
