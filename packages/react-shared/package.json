@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-shared",
-	"version": "19.0.0",
+	"version": "19.0.1",
 	"description": "Shared runtime internals for @nrbx/react (symbols, invariants, error handling, host-config shims)",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",
@@ -9,5 +9,8 @@
 	"repository": {
 		"type": "git",
 		"url": "https://github.com/ninjaninja140/rbxts-react.git"
+	},
+	"dependencies": {
+		"@nrbx/react-globals": "^19.0.1"
 	}
 }

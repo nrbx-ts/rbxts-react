@@ -31,6 +31,7 @@
  */
 
 /// <reference types="@rbxts/types" />
+export type { JSXIntrinsicElements } from './jsx';
 
 import core, {
 	Component,

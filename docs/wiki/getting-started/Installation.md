@@ -75,42 +75,30 @@ That's it — the preset includes JSX, React import source, Roblox types, and pa
 
 If you prefer to configure manually, `@nrbx/react` works with standard `roblox-ts` JSX settings.
 
-#### Recommended: `react-jsx`
+#### Recommended: classic `react` mode
 
 ```json
 {
   "compilerOptions": {
     "target": "ESNext",
     "module": "commonjs",
-    "moduleResolution": "Node16",
+    "moduleResolution": "Node",
     "strict": true,
-    "jsx": "react-jsx",
-    "jsxImportSource": "@nrbx/react",
+    "noLib": true,
+    "jsx": "react",
+    "jsxFactory": "React.createElement",
+    "jsxFragmentFactory": "React.createFragment",
     "types": ["@rbxts/types"],
-    "lib": ["ESNext"],
     "rootDir": "src",
     "outDir": "out"
   }
 }
 ```
 
-#### Alternative: classic `react` mode
-
-```json
-{
-  "compilerOptions": {
-    "jsx": "react",
-    "jsxFactory": "React.createElement",
-    "jsxFragmentFactory": "React.Fragment",
-    "types": ["@rbxts/types"]
-  }
-}
-```
-
 ### Notes
 
-- `"jsx": "react"` or `"jsx": "react-jsx"` are both valid
-- If you use `react-jsx`, set `"jsxImportSource": "@nrbx/react"`
+- `"jsx": "react"` with `React.createElement` is required; `@nrbx/react` does not ship a `react-jsx` runtime
+- Import `React` in every file that contains JSX
 - `"types": ["@rbxts/types"]` ensures Roblox Instance and global type definitions are available
 
 ## Typings Configuration

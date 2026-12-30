@@ -68,7 +68,7 @@ export type HostContext = Record<string, unknown>;
  * Object returned by `createRoot()`. Provides `render()` and `unmount()`.
  */
 export type RootType = {
-	render: (children: ReactNodeList) => void;
+	render: (children: unknown) => void;
 	unmount: () => void;
 	_internalRoot: unknown;
 };

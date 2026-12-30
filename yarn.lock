@@ -109,21 +109,25 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@nrbx/react-builders@workspace:packages/react-builders"
   peerDependencies:
-    "@nrbx/react": "workspace:^"
+    "@nrbx/react": ^19.0.1
   languageName: unknown
   linkType: soft
 
-"@nrbx/react-debug-tools@workspace:packages/react-debug-tools":
+"@nrbx/react-debug-tools@npm:^19.0.1, @nrbx/react-debug-tools@workspace:packages/react-debug-tools":
   version: 0.0.0-use.local
   resolution: "@nrbx/react-debug-tools@workspace:packages/react-debug-tools"
   dependencies:
-    "@nrbx/react": "workspace:*"
+    "@nrbx/react": "npm:^19.0.1"
   languageName: unknown
   linkType: soft
 
-"@nrbx/react-devtools-core@workspace:^, @nrbx/react-devtools-core@workspace:packages/react-devtools-core":
+"@nrbx/react-devtools-core@npm:^19.0.1, @nrbx/react-devtools-core@workspace:packages/react-devtools-core":
   version: 0.0.0-use.local
   resolution: "@nrbx/react-devtools-core@workspace:packages/react-devtools-core"
+  dependencies:
+    "@nrbx/react": "npm:^19.0.1"
+    "@nrbx/react-debug-tools": "npm:^19.0.1"
+    "@nrbx/react-globals": "npm:^19.0.1"
   languageName: unknown
   linkType: soft
 
@@ -131,11 +135,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@nrbx/react-devtools@workspace:packages/react-devtools"
   dependencies:
-    "@nrbx/react-devtools-core": "workspace:^"
+    "@nrbx/react-devtools-core": "npm:^19.0.1"
   languageName: unknown
   linkType: soft
 
-"@nrbx/react-globals@workspace:^, @nrbx/react-globals@workspace:packages/react-globals":
+"@nrbx/react-globals@npm:^19.0.1, @nrbx/react-globals@workspace:packages/react-globals":
   version: 0.0.0-use.local
   resolution: "@nrbx/react-globals@workspace:packages/react-globals"
   languageName: unknown
@@ -147,13 +151,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@nrbx/react-reconciler@workspace:^, @nrbx/react-reconciler@workspace:packages/react-reconciler":
+"@nrbx/react-reconciler@npm:^19.0.1, @nrbx/react-reconciler@workspace:packages/react-reconciler":
   version: 0.0.0-use.local
   resolution: "@nrbx/react-reconciler@workspace:packages/react-reconciler"
-  peerDependencies:
-    "@nrbx/react-globals": "workspace:^"
-    "@nrbx/react-shared": "workspace:^"
-    "@nrbx/scheduler": "workspace:^"
+  dependencies:
+    "@nrbx/react": "npm:^19.0.1"
+    "@nrbx/react-globals": "npm:^19.0.1"
+    "@nrbx/react-shared": "npm:^19.0.1"
+    "@nrbx/scheduler": "npm:^19.0.1"
   languageName: unknown
   linkType: soft
 
@@ -161,16 +166,18 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@nrbx/react-roblox@workspace:packages/react-roblox"
   dependencies:
-    "@nrbx/react-reconciler": "workspace:^"
-    "@nrbx/react-shared": "workspace:^"
+    "@nrbx/react-reconciler": "npm:^19.0.1"
+    "@nrbx/react-shared": "npm:^19.0.1"
   peerDependencies:
-    "@nrbx/react": "workspace:^"
+    "@nrbx/react": ^19.0.1
   languageName: unknown
   linkType: soft
 
-"@nrbx/react-shared@workspace:^, @nrbx/react-shared@workspace:packages/react-shared":
+"@nrbx/react-shared@npm:^19.0.1, @nrbx/react-shared@workspace:packages/react-shared":
   version: 0.0.0-use.local
   resolution: "@nrbx/react-shared@workspace:packages/react-shared"
+  dependencies:
+    "@nrbx/react-globals": "npm:^19.0.1"
   languageName: unknown
   linkType: soft
 
@@ -182,19 +189,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@nrbx/react@workspace:*, @nrbx/react@workspace:packages/react":
+"@nrbx/react@npm:^19.0.1, @nrbx/react@workspace:packages/react":
   version: 0.0.0-use.local
   resolution: "@nrbx/react@workspace:packages/react"
   dependencies:
-    "@nrbx/react-globals": "workspace:^"
-    "@nrbx/react-reconciler": "workspace:^"
-    "@nrbx/react-shared": "workspace:^"
+    "@nrbx/react-globals": "npm:^19.0.1"
+    "@nrbx/react-reconciler": "npm:^19.0.1"
+    "@nrbx/react-shared": "npm:^19.0.1"
   languageName: unknown
   linkType: soft
 
-"@nrbx/scheduler@workspace:packages/scheduler":
+"@nrbx/scheduler@npm:^19.0.1, @nrbx/scheduler@workspace:packages/scheduler":
   version: 0.0.0-use.local
   resolution: "@nrbx/scheduler@workspace:packages/scheduler"
+  dependencies:
+    "@nrbx/react-shared": "npm:^19.0.1"
   languageName: unknown
   linkType: soft
 

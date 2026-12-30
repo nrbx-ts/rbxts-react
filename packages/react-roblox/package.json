@@ -1,6 +1,6 @@
 {
 	"name": "@nrbx/react-roblox",
-	"version": "19.0.0",
+	"version": "19.0.1",
 	"description": "React DOM bindings for Roblox",
 	"main": "src/init.luau",
 	"types": "src/index.d.ts",
@@ -11,10 +11,10 @@
 		"url": "https://github.com/ninjaninja140/rbxts-react.git"
 	},
 	"dependencies": {
-		"@nrbx/react-reconciler": "workspace:^",
-		"@nrbx/react-shared": "workspace:^"
+		"@nrbx/react-reconciler": "^19.0.1",
+		"@nrbx/react-shared": "^19.0.1"
 	},
 	"peerDependencies": {
-		"@nrbx/react": "workspace:^"
+		"@nrbx/react": "^19.0.1"
 	}
 }

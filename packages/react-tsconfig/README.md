@@ -31,7 +31,7 @@ Then in your `tsconfig.json`:
 
 | Preset | Extends | Description |
 |---|---|---|
-| `@nrbx/react-tsconfig` | `tsconfig.json` | Default preset. React JSX (`react-jsx`), strict mode, path aliases, Roblox types. |
+| `@nrbx/react-tsconfig` | `tsconfig.json` | Default preset. Classic React JSX (`react`), strict mode, path aliases, Roblox types. |
 | `@nrbx/react-tsconfig/tsconfig.base.json` | — | Bare minimum. ESNext target, commonjs module, noLib, synthetic imports. No JSX. Use for packages or non-UI code. |
 | `@nrbx/react-tsconfig/tsconfig.client.json` | `tsconfig.json` | React JSX, scoped to `src/client`. Use when your workspace has separate client/server tsconfigs. |
 | `@nrbx/react-tsconfig/tsconfig.server.json` | `tsconfig.base.json` | No JSX, scoped to `src/server`. Use for server-only code with no React dependency. |
@@ -41,7 +41,8 @@ Then in your `tsconfig.json`:
 
 ### tsconfig.json (default)
 
-- `jsx: "react-jsx"` with `jsxImportSource: "@nrbx/react"`
+- Classic JSX: `jsx: "react"`, `jsxFactory: "React.createElement"`, `jsxFragmentFactory: "React.createFragment"`
+- `rootDir: "src"` and `outDir: "out"`, resolved relative to your project
 - `strict: true`
 - Path aliases: `@client/*`, `@server/*`, `@shared/*` mapping to `src/client`, `src/server`, `src/shared`
 - `typeRoots` including both `@rbxts` and `@nrbx` scopes

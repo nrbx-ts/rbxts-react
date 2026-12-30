@@ -2,17 +2,18 @@
 
 If you are building a custom runtime, a custom JSX transform, or an integration that needs a different `createElement` factory, you can customize the JSX pragma.
 
-### Using `@jsxImportSource`
+### Using the classic JSX pragma
 
 ```tsx
-/** @jsxImportSource @nrbx/react */
+import React from "@nrbx/react";
 
+/** @jsx React.createElement */
 const Example = () => {
   return <frame className="p-4 bg-brand-500" />;
 };
 ```
 
-This tells the TypeScript compiler to import the JSX runtime from the package you want.
+`@nrbx/react` uses the classic JSX runtime, so `jsxFactory` (or the `@jsx` pragma) must point at a `createElement` function.
 
 ### Custom `createElement` factories
 

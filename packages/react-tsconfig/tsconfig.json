@@ -2,16 +2,18 @@
 	"$schema": "https://json.schemastore.org/tsconfig",
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
-		"jsx": "react-jsx",
-		"jsxImportSource": "@nrbx/react",
+		"jsx": "react",
+		"jsxFactory": "React.createElement",
+		"jsxFragmentFactory": "React.createFragment",
 		"strict": true,
-		"typeRoots": ["node_modules/@rbxts", "node_modules/@nrbx"],
-		"baseUrl": ".",
+		"types": ["types", "compiler-types"],
+		"typeRoots": ["${configDir}/node_modules/@rbxts", "${configDir}/node_modules/@nrbx"],
+		"baseUrl": "${configDir}",
 		"paths": {
 			"@client/*": ["src/client/*"],
 			"@server/*": ["src/server/*"],
 			"@shared/*": ["src/shared/*"]
 		}
 	},
-	"include": ["src"]
+	"include": ["${configDir}/src"]
 }

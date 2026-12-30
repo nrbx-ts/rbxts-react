@@ -73,8 +73,9 @@ Or configure JSX manually:
 ```json
 {
   "compilerOptions": {
-    "jsx": "react-jsx",
-    "jsxImportSource": "@nrbx/react",
+    "jsx": "react",
+    "jsxFactory": "React.createElement",
+    "jsxFragmentFactory": "React.createFragment",
     "types": ["@rbxts/types"]
   }
 }

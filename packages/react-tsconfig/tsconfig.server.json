@@ -2,7 +2,8 @@
 	"$schema": "https://json.schemastore.org/tsconfig",
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
-		"typeRoots": ["node_modules/@rbxts", "node_modules/@nrbx"]
+		"types": ["types", "compiler-types"],
+		"typeRoots": ["${configDir}/node_modules/@rbxts", "${configDir}/node_modules/@nrbx"]
 	},
-	"include": ["src/server"]
+	"include": ["${configDir}/src/server"]
 }

@@ -26,7 +26,10 @@
 
 /// <reference types="@rbxts/types" />
 
-declare namespace JSX {
+export {};
+
+declare global {
+	namespace JSX {
 	// Element types
 
 	/** A React element. */
@@ -191,7 +194,7 @@ declare namespace JSX {
 	 * backward-compatibility but the `onXxx` style is preferred.
 	 */
 	type RobloxIntrinsicElements = {
-		[K in keyof CreatableInstances]: Partial<CreatableInstances[K]> &
+		[K in keyof CreatableInstances as Lowercase<K>]: Partial<CreatableInstances[K]> &
 			CommonEventHandlers<CreatableInstances[K] & GuiObject> & {
 				/** [Legacy] Roblox events table (e.g., `Event={{ Activated: fn }}`). Prefer `onClick` etc. */
 				Event?: Partial<InstanceEventNames<K>>;
@@ -375,4 +378,7 @@ declare namespace JSX {
 	 * native Roblox class elements and all HTML elements.
 	 */
 	type IntrinsicElements = RobloxIntrinsicElements & HTMLIntrinsicElements;
+	}
 }
+
+export type JSXIntrinsicElements = JSX.IntrinsicElements;
