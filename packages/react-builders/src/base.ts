@@ -48,8 +48,11 @@ function getClassCache(): Record<string, string> {
 	if (classCache) return classCache;
 	const result: Record<string, string> = {};
 	const classes = (game.GetService('ReflectionService') as ReflectionService).GetClasses();
-	for (const className of classes) {
-		result[(className as string).lower()] = className as string;
+	for (const entry of classes) {
+		const name = typeIs(entry, 'string') ? (entry as string) : (entry as { Name?: unknown }).Name;
+		if (typeIs(name, 'string')) {
+			result[(name as string).lower()] = name as string;
+		}
 	}
 	classCache = result;
 	return result;
