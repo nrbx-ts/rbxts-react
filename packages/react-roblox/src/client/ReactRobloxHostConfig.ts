@@ -377,6 +377,18 @@ function clearContainer(container: Instance): void {
 	}
 }
 
+function preparePortalMount(_containerInfo: Instance): void {
+	// Not applicable in Roblox (no document event system to initialise)
+}
+
+function resetTextContent(_instance: Instance): void {
+	// Not applicable in Roblox (text is rendered as TextLabel children)
+}
+
+function commitTextUpdate(_textInstance: Instance, _oldText: string, _newText: string): void {
+	// Not applicable in Roblox (no standalone HostText fibres)
+}
+
 //  Commit-phase mutation
 
 function commitMount(
@@ -473,6 +485,9 @@ export {
 	unhideInstance,
 	unhideTextInstance,
 	clearContainer,
+	preparePortalMount,
+	resetTextContent,
+	commitTextUpdate,
 	// Roblox additions
 	detachDeletedInstance,
 };
