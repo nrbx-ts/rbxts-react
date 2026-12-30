@@ -17,5 +17,5 @@ publish_order=(
 )
 for name in "${publish_order[@]}"; do
   echo "Publishing $name"
-  npm publish "out/${name#@nrbx/}" --access public
+  npm publish "./out/${name#@nrbx/}" --access public
 done
