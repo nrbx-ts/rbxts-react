@@ -46,7 +46,7 @@
  * @packageDocumentation
  */
 
-import { useState, useCallback, useRef } from '../index';
+import { useState, useCallback, useRef } from '../hooks';
 
 // Simple ref type (not exported from main React package)
 interface MutableRefObject<T> {
