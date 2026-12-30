@@ -18,6 +18,8 @@
 |---|---|
 | [`@nrbx/react`](packages/react) | Core React bindings: JSX, hooks, components, styling, HTML elements |
 | [`@nrbx/react-roblox`](packages/react-roblox) | Roblox renderer: `createRoot`, `createPortal`, `flushSync` |
+| [`@nrbx/react-reconciler`](packages/react-reconciler) | React 19 fiber reconciler (required runtime dependency) |
+| [`@nrbx/react-shared`](packages/react-shared) | Shared runtime internals (required runtime dependency) |
 | [`@nrbx/react-tsconfig`](packages/react-tsconfig) | Shared TypeScript presets for `@nrbx/react` projects |
 | [`@nrbx/react-is`](packages/react-is) | Type-checking utilities for React elements |
 | [`@nrbx/react-globals`](packages/react-globals) | React global flags and the DevTools hook |
@@ -25,7 +27,7 @@
 | [`@nrbx/react-devtools`](packages/react-devtools) | Connect to DevTools by importing this package |
 | [`@nrbx/react-debug-tools`](packages/react-debug-tools) | Hook inspection helpers for debugging |
 | [`@nrbx/react-builders`](packages/react-builders) | Builder-style component construction and serialization |
-| [`@nrbx/scheduler`](packages/scheduler) | Cooperative scheduler used by the reconciler |
+| [`@nrbx/scheduler`](packages/scheduler) | Cooperative scheduler used by the reconciler (required runtime dependency) |
 
 ## Installation
 
@@ -36,6 +38,8 @@ pnpm add @nrbx/react @nrbx/react-roblox
 # or
 yarn add @nrbx/react @nrbx/react-roblox
 ```
+
+`@nrbx/react-reconciler`, `@nrbx/react-shared`, `@nrbx/react-globals`, and `@nrbx/scheduler` are required runtime dependencies and are installed automatically. You do not need to add them to your own `package.json`.
 
 Add the package folders to your Rojo project file under `node_modules`:
 

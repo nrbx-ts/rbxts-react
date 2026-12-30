@@ -13,7 +13,7 @@
 
 > The React 19 fiber reconciler for Roblox, ported to roblox-ts.
 
-This package is **private**. It is an internal runtime dependency of `@nrbx/react` and `@nrbx/react-roblox` and is not intended to be consumed directly by application code.
+This package is an internal runtime dependency of `@nrbx/react` and `@nrbx/react-roblox`. It is installed automatically as a regular dependency — you do not need to add it to your own `package.json` or import it directly.
 
 It contains the fiber work loop, scheduler integration, hook dispatcher, commit phase, and the host-config boundary that `@nrbx/react-roblox` implements to talk to Roblox instances.
 

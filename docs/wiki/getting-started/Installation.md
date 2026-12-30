@@ -26,16 +26,29 @@ pnpm add @nrbx/react @nrbx/react-roblox
 yarn add @nrbx/react @nrbx/react-roblox
 ```
 
+Most projects only need to install:
+
+- `@nrbx/react` - the React-compatible runtime and JSX layer
+- `@nrbx/react-roblox` - the Roblox mounting/rendering runtime
+
 Optional packages can be added when you want extra tooling or compatibility helpers:
 
 ```bash
-npm install @nrbx/react-is @nrbx/scheduler @nrbx/react-devtools
+npm install @nrbx/react-is @nrbx/react-devtools
 ```
 
-Most projects only need:
+### Required runtime dependencies
 
-- `@nrbx/react` — the React-compatible runtime and JSX layer
-- `@nrbx/react-roblox` — the Roblox mounting/rendering runtime
+`@nrbx/react-reconciler`, `@nrbx/react-shared`, `@nrbx/react-globals`, and `@nrbx/scheduler` are required runtime dependencies, not optional extras. They are declared as regular dependencies of `@nrbx/react` and `@nrbx/react-roblox`, so your package manager installs them automatically:
+
+| Package | Required by | Purpose |
+|---|---|---|
+| `@nrbx/react-reconciler` | `@nrbx/react`, `@nrbx/react-roblox` | Fiber reconciler: work loop, hooks dispatcher, commit phase, host-config boundary |
+| `@nrbx/react-shared` | `@nrbx/react`, `@nrbx/react-roblox`, `@nrbx/react-reconciler`, `@nrbx/scheduler` | Shared symbols, types, invariants, console and error helpers |
+| `@nrbx/react-globals` | `@nrbx/react`, `@nrbx/react-reconciler`, `@nrbx/react-shared`, `@nrbx/react-devtools-core` | Global flags and the DevTools hook |
+| `@nrbx/scheduler` | `@nrbx/react-reconciler` | Cooperative scheduler used by the reconciler |
+
+Because they are transitive dependencies, you do not need to add them to your own `package.json` or import them directly — use the public APIs from `@nrbx/react` and `@nrbx/react-roblox`. If you are upgrading an existing project, make sure your lockfile picks up the new versions (for Yarn 4: `yarn up @nrbx/react @nrbx/react-roblox @nrbx/react-reconciler`).
 
 ## tsconfig.json Configuration
 

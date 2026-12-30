@@ -54,4 +54,4 @@ Built by the community, author: ninjaninja140
 
 MIT licensed
 
-Current version: 19.0.0
+Current version: 19.0.2
