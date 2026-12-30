@@ -18,95 +18,67 @@
  * @module ReactRobloxHostConfig
  */
 
-// Dependencies (runtime Lua modules — imported like Lua require() paths)
-
-/**
- * The reconciler module that we'll feed this host config into.
- * In roblox-ts this is the compiled `ReactReconciler` Lua package.
- */
-declare function require(module: string): Record<string, unknown>;
-
-// Local module imports (same pattern as the Lua source)
-
-// These will be resolved at runtime. In roblox-ts we use the same `require`
-// pattern the Lua source uses, but we type them for TypeScript's benefit.
-//
-// We reference the compiled init.luau files which resolve to the package roots.
+import * as ReactGlobals from '@nrbx/react-globals';
+import { console } from '@nrbx/react-shared';
+import type * as ReactRobloxComponentTreeModule from './ReactRobloxComponentTree';
+import type * as ReactRobloxComponentModule from './ReactRobloxComponent';
 
 /** Callback type for `setTimeout`. */
 type TimeoutCallback = () => void;
 
-/**
- * `ReactGlobals` — the runtime global flags (__DEV__, __PROFILE__, etc.).
- */
-declare const ReactGlobals: {
-	__DEV__: boolean;
-	__PROFILE__: boolean;
-};
+// ComponentTree/Component participate in a require cycle through the reconciler,
+// so load them lazily on first use.
+let ComponentTreeCached: typeof ReactRobloxComponentTreeModule | undefined;
+let ComponentModuleCached: typeof ReactRobloxComponentModule | undefined;
 
-/**
- * Logging utility.
- */
-declare const console: {
-	error: (message: string, ...args: unknown[]) => void;
-	warn: (message: string, ...args: unknown[]) => void;
-};
+function requireSibling(moduleName: string): unknown {
+	const parent = (script as ModuleScript).Parent;
+	if (parent === undefined) {
+		error('Expected module parent to exist.');
+	}
+	const child = parent.FindFirstChild(moduleName);
+	if (child === undefined || !child.IsA('ModuleScript')) {
+		error(`Expected sibling module '${moduleName}' to exist.`);
+	}
+	return require(child as ModuleScript);
+}
 
-/**
- * Component tree — maps fibers ↔ Roblox instances.
- */
-declare const ReactRobloxComponentTree: {
-	precacheFiberNode: (fiber: object, instance: Instance) => void;
-	uncacheFiberNode: (instance: Instance) => void;
-	updateFiberProps: (instance: Instance, props: Record<string, unknown>) => void;
-};
+function getComponentTree(): typeof ReactRobloxComponentTreeModule {
+	if (ComponentTreeCached === undefined) {
+		ComponentTreeCached = requireSibling('ReactRobloxComponentTree') as typeof ReactRobloxComponentTreeModule;
+	}
+	return ComponentTreeCached;
+}
 
-/**
- * Component helpers — set initial props, diff props, update props, cleanup.
- */
-declare const ReactRobloxComponent: {
-	setInitialProperties: (
-		domElement: Instance,
-		tag: string,
-		rawProps: Record<string, unknown>,
-		rootContainerElement: Instance
-	) => void;
-	diffProperties: (
-		domElement: Instance,
-		type: string,
-		oldProps: Record<string, unknown>,
-		newProps: Record<string, unknown>,
-		rootContainerInstance: Instance
-	) => unknown[];
-	updateProperties: (domElement: Instance, updatePayload: unknown[], lastProps: Record<string, unknown>) => void;
-	cleanupHostComponent: (domElement: Instance) => void;
-};
+function getReactRobloxComponent(): typeof ReactRobloxComponentModule.ReactRobloxComponent {
+	if (ComponentModuleCached === undefined) {
+		ComponentModuleCached = requireSibling('ReactRobloxComponent') as typeof ReactRobloxComponentModule;
+	}
+	return ComponentModuleCached.ReactRobloxComponent;
+}
 
-/**
- * Roblox host types (Container, HostInstance, etc.).
- */
-declare const ReactRobloxHostTypes: {
-	Container: unknown; // Instance
-	HostInstance: unknown; // Instance
-	SuspenseInstance: unknown;
-	TextInstance: unknown;
-	Props: unknown;
-	Type: unknown;
-	HostContext: unknown;
-};
+const CollectionService = game.GetService('CollectionService');
 
-/** Access to `game:GetService("CollectionService")`. */
-declare const CollectionService: {
-	GetTags: (instance: Instance) => string[];
-	AddTag: (instance: Instance, tag: string) => void;
-	RemoveTag: (instance: Instance, tag: string) => void;
-};
+const timeoutThreads = new Map<number, thread>();
+let nextTimeoutId = 0;
 
-/**
- * Luau polyfill for setTimeout / clearTimeout.
- */
-declare const setTimeout: (callback: () => void, ms: number) => number;
-declare const clearTimeout: (id: number) => void;
+function scheduleTimer(callback: TimeoutCallback, ms: number): number {
+	const id = nextTimeoutId++;
+	const thread = task.delay(ms / 1000, () => {
+		timeoutThreads.delete(id);
+		callback();
+	});
+	timeoutThreads.set(id, thread);
+	return id;
+}
+
+function cancelTimer(id: number): void {
+	const thread = timeoutThreads.get(id);
+	if (thread !== undefined) {
+		timeoutThreads.delete(id);
+		task.cancel(thread);
+	}
+}
 
 // Unimplemented helper
 
@@ -132,10 +104,10 @@ const _enableCreateEventHandleAPI = false;
 function recursivelyUncacheFiberNode(node: Instance): void {
 	// Guard against non-instance values (Luau type quirk)
 	if (typeIs(node, 'Instance')) {
-		ReactRobloxComponentTree.uncacheFiberNode(node);
+		getComponentTree().uncacheFiberNode(node);
 
 		for (const child of node.GetDescendants()) {
-			ReactRobloxComponentTree.uncacheFiberNode(child);
+			getComponentTree().uncacheFiberNode(child);
 		}
 	}
 }
@@ -226,8 +198,9 @@ function createInstance(
 		}
 	}
 
-	ReactRobloxComponentTree.precacheFiberNode(internalInstanceHandle as Record<string, unknown>, domElement);
-	ReactRobloxComponentTree.updateFiberProps(domElement, props);
+	const ComponentTree = getComponentTree();
+	ComponentTree.precacheFiberNode(internalInstanceHandle as never, domElement);
+	ComponentTree.updateFiberProps(domElement, props);
 
 	return domElement;
 }
@@ -250,7 +223,7 @@ function finalizeInitialChildren(
 	rootContainerInstance: Instance,
 	_hostContext: string
 ): boolean {
-	ReactRobloxComponent.setInitialProperties(domElement, type_, props, rootContainerInstance);
+	getReactRobloxComponent().setInitialProperties(domElement, type_, props, rootContainerInstance);
 	return false;
 }
 
@@ -267,7 +240,13 @@ function prepareUpdate(
 	rootContainerInstance: Instance,
 	_hostContext: string
 ): unknown[] | undefined {
-	return ReactRobloxComponent.diffProperties(domElement, type_, oldProps, newProps, rootContainerInstance);
+	return getReactRobloxComponent().diffProperties(
+		domElement,
+		type_,
+		oldProps,
+		newProps,
+		rootContainerInstance
+	);
 }
 
 /**
@@ -293,11 +272,11 @@ function createTextInstance(
 //  Timeout scheduling
 
 function scheduleTimeout(callback: TimeoutCallback, delay: number): number {
-	return setTimeout(callback, delay);
+	return scheduleTimer(callback, delay);
 }
 
 function cancelTimeout(id: number): void {
-	clearTimeout(id);
+	cancelTimer(id);
 }
 
 const NO_TIMEOUT = -1;
@@ -347,7 +326,7 @@ function insertInContainerBefore(container: Instance, child: Instance, beforeChi
 
 function removeChild(_parentInstance: Instance, child: Instance): void {
 	recursivelyUncacheFiberNode(child);
-	ReactRobloxComponent.cleanupHostComponent(child);
+	getReactRobloxComponent().cleanupHostComponent(child);
 	child.Parent = undefined;
 	child.Destroy();
 }
@@ -412,9 +391,9 @@ function commitUpdate(
 	_internalInstanceHandle: object
 ): void {
 	// Update the props handle so we know which props are the current ones
-	ReactRobloxComponentTree.updateFiberProps(domElement, newProps);
+	getComponentTree().updateFiberProps(domElement, newProps);
 	// Apply the diff to the Roblox instance
-	ReactRobloxComponent.updateProperties(domElement, updatePayload, oldProps);
+	getReactRobloxComponent().updateProperties(domElement, updatePayload as never, oldProps);
 }
 
 //  Detached fiber cleanup (Roblox addition)

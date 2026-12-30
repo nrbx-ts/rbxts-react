@@ -19,23 +19,13 @@
  * @module ReactRobloxComponent
  */
 
+import { __subscribeToBinding } from '@nrbx/react/core';
+import * as ReactGlobals from '@nrbx/react-globals';
+import { console } from '@nrbx/react-shared';
 import { getDefaultInstanceProperty } from './getDefaultInstanceProperty';
 import { SingleEventManager } from './SingleEventManager';
 import { DragResizeManager } from './DragResizeManager';
 import type { HostInstance } from './ReactRobloxHostTypes';
-
-declare const React: {
-	__subscribeToBinding?: (binding: BindingLike, listener: (value: unknown) => void) => (() => void) | undefined;
-};
-
-declare const ReactGlobals: {
-	__DEV__: boolean;
-};
-
-declare const console: {
-	error: (...args: unknown[]) => void;
-	warn: (...args: unknown[]) => void;
-};
 
 type PropsMap = Record<string, unknown>;
 type UpdatePayload = Array<string | number | boolean | bigint | symbol | object>;
@@ -169,9 +159,11 @@ function attachBinding(hostInstance: Instance, key: string, binding: BindingLike
 		instanceToBindings.set(hostInstance, bindings);
 	}
 
-	const subscribeToBinding = React.__subscribeToBinding;
-	if (subscribeToBinding !== undefined) {
-		const disconnect = subscribeToBinding(binding, updateBoundProperty);
+	if (__subscribeToBinding !== undefined) {
+		const disconnect = __subscribeToBinding(
+			binding as unknown as Parameters<typeof __subscribeToBinding>[0],
+			updateBoundProperty
+		);
 		if (disconnect !== undefined) {
 			bindings.set(key, disconnect);
 		}
