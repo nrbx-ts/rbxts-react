@@ -21,7 +21,7 @@
 
 import { __subscribeToBinding } from '@nrbx/react/core';
 import * as ReactGlobals from '@nrbx/react-globals';
-import { console } from '@nrbx/react-shared';
+import { console, ReactSymbols } from '@nrbx/react-shared';
 import { getDefaultInstanceProperty } from './getDefaultInstanceProperty';
 import { SingleEventManager } from './SingleEventManager';
 import { DragResizeManager } from './DragResizeManager';
@@ -37,10 +37,11 @@ interface BindingLike {
 	[key: string]: unknown;
 }
 
-const REACT_BINDING_TYPE = 0xeae0 as number;
+const REACT_BINDING_TYPE = ReactSymbols.REACT_BINDING_TYPE;
 /** Sentinel used in update payloads to indicate a property was removed. */
 const PROPERTY_REMOVED = { __sentinel: 'PROPERTY_REMOVED' } as const;
 
+const CollectionService = game.GetService('CollectionService');
 const instanceToEventManager = new Map<Instance, SingleEventManager>();
 const instanceToBindings = new Map<Instance, Map<string, () => void>>();
 const instanceToDragResizeManager = new Map<Instance, DragResizeManager>();
@@ -229,6 +230,78 @@ function cleanupDragResize(hostInstance: Instance): void {
 	}
 }
 
+function getOrCreateEventManager(hostInstance: Instance): SingleEventManager {
+	let eventManager = instanceToEventManager.get(hostInstance);
+	if (eventManager === undefined) {
+		eventManager = new SingleEventManager(hostInstance);
+		instanceToEventManager.set(hostInstance, eventManager);
+	}
+	return eventManager;
+}
+
+function applyEventTable(hostInstance: Instance, newValue: unknown, oldValue: unknown, isChange: boolean): void {
+	const newTable = typeIs(newValue, 'table') ? (newValue as Record<string, unknown>) : undefined;
+	const oldTable = typeIs(oldValue, 'table') ? (oldValue as Record<string, unknown>) : undefined;
+
+	const connect = (eventName: string, handler: ((...args: unknown[]) => void) | undefined) => {
+		const manager = getOrCreateEventManager(hostInstance);
+		if (isChange) {
+			manager.connectPropertyChange(eventName, handler);
+		} else {
+			manager.connectEvent(eventName, handler);
+		}
+	};
+
+	if (oldTable !== undefined) {
+		for (const [name] of pairs(oldTable)) {
+			const eventName = name as string;
+			if (newTable === undefined || newTable[eventName] === undefined) {
+				connect(eventName, undefined);
+			}
+		}
+	}
+
+	if (newTable !== undefined) {
+		for (const [name, handler] of pairs(newTable)) {
+			const eventName = name as string;
+			if (typeOf(handler) === 'function') {
+				connect(eventName, handler as (...args: unknown[]) => void);
+			} else if (handler === undefined) {
+				connect(eventName, undefined);
+			}
+		}
+	}
+}
+
+function collectTags(value: unknown): string[] {
+	const tags: string[] = [];
+	if (typeIs(value, 'string')) {
+		tags.push(value);
+	} else if (typeIs(value, 'table')) {
+		for (const [, tag] of pairs(value as Record<string, unknown>)) {
+			if (typeIs(tag, 'string')) {
+				tags.push(tag);
+			}
+		}
+	}
+	return tags;
+}
+
+function applyTagProp(hostInstance: Instance, newValue: unknown, oldValue: unknown): void {
+	const oldTags = collectTags(oldValue);
+	const newTags = collectTags(newValue);
+	for (const tag of oldTags) {
+		if (!newTags.includes(tag)) {
+			CollectionService.RemoveTag(hostInstance, tag);
+		}
+	}
+	for (const tag of newTags) {
+		if (!oldTags.includes(tag)) {
+			CollectionService.AddTag(hostInstance, tag);
+		}
+	}
+}
+
 /**
  * Applies a single Roblox property update.
  *
@@ -242,6 +315,32 @@ function applyProp(hostInstance: Instance, key: string, newValue: unknown, oldVa
 		return;
 	}
 
+	if (
+		key === 'className' ||
+		key === '__styleChildren' ||
+		key === '__className' ||
+		key === '__hoverId' ||
+		key === '__hoverProps' ||
+		key === '__hoverStyleChildren'
+	) {
+		return;
+	}
+
+	if (key === 'Event') {
+		applyEventTable(hostInstance, newValue, oldValue, false);
+		return;
+	}
+
+	if (key === 'Change') {
+		applyEventTable(hostInstance, newValue, oldValue, true);
+		return;
+	}
+
+	if (key === 'Tag') {
+		applyTagProp(hostInstance, newValue, oldValue);
+		return;
+	}
+
 	if (key === 'draggable' || key === 'resizable') {
 		applyDragResizeProp(hostInstance, key, newValue === true);
 		return;
@@ -249,12 +348,7 @@ function applyProp(hostInstance: Instance, key: string, newValue: unknown, oldVa
 
 	const eventDescriptor = key as unknown as Record<string, unknown>;
 	if (typeIs(eventDescriptor, 'table') && typeOf(eventDescriptor.name) === 'string') {
-		let eventManager = instanceToEventManager.get(hostInstance);
-		if (eventManager === undefined) {
-			eventManager = new SingleEventManager(hostInstance);
-			instanceToEventManager.set(hostInstance, eventManager);
-		}
-
+		const eventManager = getOrCreateEventManager(hostInstance);
 		const eventName = eventDescriptor.name as string;
 		const isChangeEvent = eventDescriptor.kind === 'change';
 		if (isChangeEvent) {
@@ -439,8 +533,9 @@ export function updateProperties(domElement: HostInstance, updatePayload: Update
 		throw `Error updating props on Roblox Instance '${domElement.Name}' (${domElement.ClassName}): ${tostring(errorMessage)}`;
 	}
 
-	if (eventManager !== undefined) {
-		eventManager.resume();
+	const updatedEventManager = instanceToEventManager.get(domElement);
+	if (updatedEventManager !== undefined) {
+		updatedEventManager.resume();
 	}
 }
 

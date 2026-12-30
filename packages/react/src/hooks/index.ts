@@ -27,6 +27,9 @@ export {
 	useContext,
 	useMemoCompare,
 	useImperativeHandle,
+	useBinding,
+	createBinding,
+	joinBindings,
 } from './core';
 
 // React 19 polyfilled hooks

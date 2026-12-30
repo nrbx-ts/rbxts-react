@@ -34,7 +34,7 @@ const Change = setmetatable(
 	{} as Record<string, defined>,
 	{
 		__index: (tableValue: Record<string, defined>, propertyName: string) => {
-			const changeListener = setmetatable({ name: propertyName }, changeMetatable);
+			const changeListener = setmetatable({ name: propertyName, kind: 'change' }, changeMetatable);
 			setType(changeListener, typeTable.HostChangeEvent);
 			tableValue[propertyName] = changeListener;
 			return changeListener;

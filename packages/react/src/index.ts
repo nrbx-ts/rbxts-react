@@ -32,6 +32,7 @@
 
 /// <reference types="@rbxts/types" />
 import type { ReactElement as SharedReactElement } from '@nrbx/react-shared';
+import { Event, Change, Tag } from '@nrbx/react-shared';
 import type { JSXIntrinsicElements, JSXReactNode } from './jsx-types';
 export type { JSXIntrinsicElements } from './jsx-types';
 
@@ -317,6 +318,14 @@ export function createElement(elementType: unknown, config?: unknown, ...childre
 
 	applyStyleChildren(processedChildren, mergedConfig);
 
+	// Internal styling/hover bookkeeping must never reach the Roblox instance.
+	mergedConfig.className = undefined;
+	mergedConfig.__styleChildren = undefined;
+	mergedConfig.__className = undefined;
+	mergedConfig.__hoverId = undefined;
+	mergedConfig.__hoverProps = undefined;
+	mergedConfig.__hoverStyleChildren = undefined;
+
 	return coreCreateElement(resolvedTag, mergedConfig, ...processedChildren) as unknown as SharedReactElement;
 }
 
@@ -583,6 +592,9 @@ export {
 	useContext,
 	useMemoCompare,
 	useImperativeHandle,
+	useBinding,
+	createBinding,
+	joinBindings,
 	// React 19 polyfills
 	useId,
 	useTransition,
@@ -605,6 +617,9 @@ export {
 	useDebugValue,
 } from './hooks';
 export type { SpringConfig, Motion } from './hooks';
+
+// Roblox binding primitives (also exported on the default React object)
+export { Event, Change, Tag };
 
 // Text-as-children
 export type { TextChildOptions, TextChildConfig, TextChildOverrides } from './text';
@@ -810,6 +825,9 @@ import {
 	useContext,
 	useMemoCompare,
 	useImperativeHandle,
+	useBinding,
+	createBinding,
+	joinBindings,
 	useId,
 	useTransition,
 	useDeferredValue,
@@ -861,6 +879,7 @@ const React = {
 	useContext,
 	useMemoCompare,
 	useImperativeHandle,
+	useBinding,
 	useId,
 	useTransition,
 	useDeferredValue,
@@ -877,6 +896,12 @@ const React = {
 	startTransition,
 	useLifecycle,
 	useDebugValue,
+	// Roblox bindings & prop markers
+	createBinding,
+	joinBindings,
+	Event,
+	Change,
+	Tag,
 };
 
 export default React;

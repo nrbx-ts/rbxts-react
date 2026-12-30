@@ -10,7 +10,10 @@
  * @packageDocumentation
  */
 
+import type { ReactBinding, ReactBindingUpdater } from '@nrbx/react-shared';
 import {
+	createBinding as coreCreateBinding,
+	joinBindings as coreJoinBindings,
 	useCallback as coreUseCallback,
 	useContext as coreUseContext,
 	useEffect as coreUseEffect,
@@ -20,6 +23,7 @@ import {
 	useReducer as coreUseReducer,
 	useRef as coreUseRef,
 	useState as coreUseState,
+	useBinding as coreUseBinding,
 } from '../core';
 
 // useRef
@@ -60,6 +64,28 @@ export function useState<S>(
 	return coreUseState(initialState as S) as unknown as LuaTuple<
 		[S | undefined, (ns: S | undefined | ((prev: S | undefined) => S | undefined)) => void]
 	>;
+}
+
+// useBinding
+
+/**
+ * Creates a Roact-style binding. Updates to the binding do not re-render the
+ * component; they mutate bound Instance properties directly.
+ */
+export function useBinding<T>(initialValue: T): LuaTuple<[ReactBinding<T>, ReactBindingUpdater<T>]> {
+	const result = coreUseBinding(initialValue) as [ReactBinding<T>, ReactBindingUpdater<T>];
+	return [result[0], result[1]] as LuaTuple<[ReactBinding<T>, ReactBindingUpdater<T>]>;
+}
+
+/** Creates a standalone binding and its setter. */
+export function createBinding<T>(initialValue: T): LuaTuple<[ReactBinding<T>, ReactBindingUpdater<T>]> {
+	const result = coreCreateBinding(initialValue) as [ReactBinding<T>, ReactBindingUpdater<T>];
+	return [result[0], result[1]] as LuaTuple<[ReactBinding<T>, ReactBindingUpdater<T>]>;
+}
+
+/** Joins multiple bindings into a single binding table. */
+export function joinBindings<T>(upstreamBindings: Record<string, ReactBinding<unknown>>): ReactBinding<T> {
+	return coreJoinBindings<T>(upstreamBindings);
 }
 
 // useReducer
