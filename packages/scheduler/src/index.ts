@@ -87,6 +87,8 @@ export {
 	unstable_getSchedulerFlags,
 } from './Scheduler';
 
+export { shouldYieldToHost } from './SchedulerHostConfig';
+
 import {
 	ImmediatePriority,
 	UserBlockingPriority,

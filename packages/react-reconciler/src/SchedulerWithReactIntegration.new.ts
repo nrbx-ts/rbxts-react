@@ -27,6 +27,9 @@ import {
 } from '@nrbx/scheduler';
 import type { Callback as SchedulerTaskCallback, PriorityLevel } from '@nrbx/scheduler';
 
+// Use unstable_shouldYield which is an alias for shouldYieldToHost
+const shouldYieldToHost = unstable_shouldYield;
+
 import {
 	ImmediatePriority,
 	IdlePriority,
@@ -39,6 +42,12 @@ import {
 import { getCurrentUpdateLanePriority, setCurrentUpdateLanePriority, SyncLanePriority } from './ReactFiberLane';
 
 const decoupleUpdatePriorityFromScheduler = ReactFeatureFlags.decoupleUpdatePriorityFromScheduler;
+
+/** Maximum time (ms) to spend in a single sync flush before yielding. */
+const MAX_SYNC_FLUSH_MS = 3000;
+
+/** Check interval - how often to check for yield during sync flush. */
+const SYNC_FLUSH_CHECK_INTERVAL = 10;
 
 export type SchedulerCallback = (isSync: boolean) => SchedulerCallback | void;
 
@@ -156,6 +165,7 @@ function flushSyncCallbackQueueImpl(): boolean {
 
 	let i = 0;
 	let previousLanePriority: number | undefined;
+	const flushStartTime = os.clock();
 
 	try {
 		if (decoupleUpdatePriorityFromScheduler) {
@@ -174,6 +184,26 @@ function flushSyncCallbackQueueImpl(): boolean {
 					do {
 						current = current(isSync) as SchedulerCallback | undefined;
 					} while (current !== undefined);
+
+					// Periodically check if we should yield to avoid script timeout.
+					if (i % SYNC_FLUSH_CHECK_INTERVAL === 0) {
+						const elapsedMs = (os.clock() - flushStartTime) * 1000;
+						if (elapsedMs >= MAX_SYNC_FLUSH_MS || shouldYieldToHost()) {
+							// Yield: save remaining callbacks and re-schedule.
+							if (syncQueue !== undefined) {
+								const remaining: SchedulerCallback[] = [];
+								for (let j = i; j < queue.size(); j++) {
+									remaining.push(queue[j]);
+								}
+								syncQueue = remaining;
+							}
+							unstable_scheduleCallback(
+								SchedulerImmediatePriority,
+								flushSyncCallbackQueue as unknown as SchedulerTaskCallback
+							);
+							return;
+						}
+					}
 				}
 			});
 		};
@@ -189,8 +219,8 @@ function flushSyncCallbackQueueImpl(): boolean {
 				// If something throws, leave the remaining callbacks on the queue.
 				if (syncQueue !== undefined) {
 					const remaining: SchedulerCallback[] = [];
-					for (let j = i + 1; j <= queue.size(); j++) {
-						remaining[j - i] = queue[j];
+					for (let j = i; j < queue.size(); j++) {
+						remaining.push(queue[j]);
 					}
 					syncQueue = remaining;
 				}

@@ -1,8 +1,9 @@
 {
+	"name": "@ninjaninja140/roblox-ts-react",
+	"version": "19.0.17",
+	"author": "ninjaninja140",
 	"private": true,
-	"workspaces": [
-		"packages/*"
-	],
+	"workspaces": ["packages/*"],
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.8",
 		"@rbxts/compiler-types": "3.0.0-types.0",
@@ -11,7 +12,10 @@
 		"typescript": "^6.0.3"
 	},
 	"scripts": {
-		"build": "rbxtsc --type package && node scripts/rewrite-package-imports.js"
+		"build": "rbxtsc --type package && node scripts/rewrite-package-imports.js",
+		"bump:patch": "yarn workspaces foreach -A version patch",
+		"bump:minor": "yarn workspaces foreach -A version minor",
+		"bump:major": "yarn workspaces foreach -A version major"
 	},
 	"packageManager": "yarn@4.18.0"
 }
