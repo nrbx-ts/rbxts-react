@@ -1,17 +1,8 @@
-import { __DEV__, __YOLO__, __ROACT_17_MOCK_SCHEDULER__ } from '@nrbx/react-globals';
-import {
-	console,
-	describeError,
-	enqueueTask,
-	getComponentName,
-	invariant,
-	ReactErrorUtils,
-	ReactFeatureFlags,
-	ReactSharedInternals,
-} from '@nrbx/react-shared';
+import * as ReactGlobals from '@nrbx/react-globals';
+import * as ReactShared from '@nrbx/react-shared';
 import type { Dispatcher, Thenable, Wakeable } from '@nrbx/react-shared';
 import * as Scheduler from '@nrbx/scheduler';
-import { tracing } from '@nrbx/scheduler';
+
 import type { Interaction } from '@nrbx/scheduler';
 import * as ReactCurrentFiber from './ReactCurrentFiber';
 import * as DebugTracing from './DebugTracing';
@@ -37,60 +28,18 @@ import { resetContextDependencies } from './ReactFiberNewContext.new';
 import { onCommitRoot as onCommitRootDevTools } from './ReactFiberDevToolsHook.new';
 import { onCommitRoot as onCommitRootTestSelector } from './ReactTestSelectors';
 import { doesFiberContain } from './ReactFiberTreeReflection';
-import {
-	commitBeforeMutationLifeCycles,
-	commitDeletion,
-	commitDetachRef,
-	commitPassiveMount,
-	commitPassiveUnmount,
-	commitPassiveUnmountInsideDeletedTree,
-	commitPlacement,
-	commitWork,
-	invokeLayoutEffectMountInDEV,
-	invokeLayoutEffectUnmountInDEV,
-	invokePassiveEffectMountInDEV,
-	invokePassiveEffectUnmountInDEV,
-	isSuspenseBoundaryBeingHidden,
-	recursivelyCommitLayoutEffects,
-} from './ReactFiberCommitWork.new';
+import * as ReactFiberCommitWorkModule from './ReactFiberCommitWork.new';
 import type { Fiber, FiberRoot, Lanes, Lane, ReactPriorityLevel } from './types';
 
-const { ReactCurrentDispatcher, ReactCurrentOwner, IsSomeRendererActing } = ReactSharedInternals;
 
-const { invokeGuardedCallback, hasCaughtError, clearCaughtError } = ReactErrorUtils;
 
-const {
-	ImmediatePriority,
-	UserBlockingPriority,
-	NormalPriority,
-	NoPriority,
-	cancelCallback,
-	flushSyncCallbackQueue,
-	getCurrentPriorityLevel,
-	now,
-	requestPaint,
-	runWithPriority,
-	scheduleCallback,
-	scheduleSyncCallback,
-	shouldYield,
-} = SchedulerWithReactIntegration;
 
-const { __interactionsRef, __subscriberRef } = tracing;
 
-const {
-	enableDebugTracing,
-	enableSchedulingProfiler,
-	enableSchedulerTracing,
-	enableProfilerTimer,
-	enableProfilerCommitHooks,
-	enableDoubleInvokingEffects,
-	skipUnmountedBoundaries,
-	decoupleUpdatePriorityFromScheduler,
-	deferRenderPhaseUpdateToNextBatch,
-	replayFailedUnitOfWorkWithInvokeGuardedCallback,
-	warnAboutDeprecatedLifecycles,
-	warnAboutUnmockedScheduler,
-} = ReactFeatureFlags;
+
+
+
+
+
 
 type StackCursor<T> = ReactFiberStack.StackCursor<T>;
 
@@ -104,9 +53,9 @@ type StackCursor<T> = ReactFiberStack.StackCursor<T>;
 
 function getSiblingModule(moduleName: string): unknown {
 	const parent = (script as ModuleScript).Parent;
-	invariant(parent !== undefined, 'Expected module parent to exist.');
+	ReactShared.invariant(parent !== undefined, 'Expected module parent to exist.');
 	const child = parent.FindFirstChild(moduleName);
-	invariant(child?.IsA('ModuleScript') === true, "Expected sibling module '%s' to exist.", moduleName);
+	ReactShared.invariant(child?.IsA('ModuleScript') === true, "Expected sibling module '%s' to exist.", moduleName);
 	return require(child as ModuleScript);
 }
 
@@ -317,7 +266,7 @@ const RENDER_TIMEOUT_MS = 500;
 let nearestProfilerOnStack: Fiber | undefined;
 
 function resetRenderTimer(): void {
-	workInProgressRootRenderTargetTime = now() + RENDER_TIMEOUT_MS;
+	workInProgressRootRenderTargetTime = SchedulerWithReactIntegration.now() + RENDER_TIMEOUT_MS;
 }
 
 export function getRenderTargetTime(): number {
@@ -330,7 +279,7 @@ let legacyErrorBoundariesThatAlreadyFailed: Set<any> | undefined;
 
 let rootDoesHavePassiveEffects = false;
 let rootWithPendingPassiveEffects: FiberRoot | undefined;
-let pendingPassiveEffectsRenderPriority: ReactPriorityLevel = NoPriority;
+let pendingPassiveEffectsRenderPriority: ReactPriorityLevel = SchedulerWithReactIntegration.NoPriority;
 let pendingPassiveEffectsLanes: Lanes = ReactFiberLane.NoLanes;
 
 let rootsWithPendingDiscreteUpdates: Set<FiberRoot> | undefined;
@@ -361,7 +310,7 @@ export function getWorkInProgressRoot(): FiberRoot | undefined {
 export function requestEventTime(): number {
 	if (bit32.band(executionContext, bit32.bor(RenderContext, CommitContext)) !== NoContext) {
 		// We're inside React, so it's fine to read the actual time.
-		return now();
+		return SchedulerWithReactIntegration.now();
 	}
 	// We're not inside React, so we may be in the middle of a browser event.
 	if (currentEventTime !== ReactFiberLane.NoTimestamp) {
@@ -369,7 +318,7 @@ export function requestEventTime(): number {
 		return currentEventTime;
 	}
 	// This is the first update since React yielded. Compute a new start time.
-	currentEventTime = now();
+	currentEventTime = SchedulerWithReactIntegration.now();
 	return currentEventTime;
 }
 
@@ -379,11 +328,11 @@ export function requestUpdateLane(fiber: Fiber): Lane {
 	if (bit32.band(mode, ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode) {
 		return ReactFiberLane.SyncLane;
 	} else if (bit32.band(mode, ReactTypeOfMode.ConcurrentMode) === ReactTypeOfMode.NoMode) {
-		return getCurrentPriorityLevel() === ImmediatePriority
+		return SchedulerWithReactIntegration.getCurrentPriorityLevel() === SchedulerWithReactIntegration.ImmediatePriority
 			? ReactFiberLane.SyncLane
 			: ReactFiberLane.SyncBatchedLane;
 	} else if (
-		!deferRenderPhaseUpdateToNextBatch &&
+		!ReactShared.ReactFeatureFlags.deferRenderPhaseUpdateToNextBatch &&
 		bit32.band(executionContext, RenderContext) !== NoContext &&
 		workInProgressRootRenderLanes !== ReactFiberLane.NoLanes
 	) {
@@ -407,25 +356,25 @@ export function requestUpdateLane(fiber: Fiber): Lane {
 		return ReactFiberLane.findTransitionLane(currentEventWipLanes, currentEventPendingLanes);
 	}
 
-	const schedulerPriority = getCurrentPriorityLevel();
+	const schedulerPriority = SchedulerWithReactIntegration.getCurrentPriorityLevel();
 
 	let lane: Lane;
 	if (
 		bit32.band(executionContext, DiscreteEventContext) !== NoContext &&
-		schedulerPriority === UserBlockingPriority
+		schedulerPriority === SchedulerWithReactIntegration.UserBlockingPriority
 	) {
 		lane = ReactFiberLane.findUpdateLane(ReactFiberLane.InputDiscreteLanePriority, currentEventWipLanes);
 	} else {
 		const schedulerLanePriority = ReactFiberLane.schedulerPriorityToLanePriority(schedulerPriority);
 
-		if (decoupleUpdatePriorityFromScheduler) {
+		if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler) {
 			const currentUpdateLanePriority = ReactFiberLane.getCurrentUpdateLanePriority();
 			if (
 				schedulerLanePriority !== currentUpdateLanePriority &&
 				currentUpdateLanePriority !== ReactFiberLane.NoLanePriority
 			) {
-				if (__DEV__) {
-					console.error(
+				if (ReactGlobals.__DEV__) {
+					ReactShared.console.error(
 						'Expected current scheduler lane priority %s to match current update lane priority %s',
 						tostring(schedulerLanePriority),
 						tostring(currentUpdateLanePriority)
@@ -446,7 +395,7 @@ function requestRetryLane(fiber: Fiber): Lane {
 	if (bit32.band(mode, ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode) {
 		return ReactFiberLane.SyncLane;
 	} else if (bit32.band(mode, ReactTypeOfMode.ConcurrentMode) === ReactTypeOfMode.NoMode) {
-		return getCurrentPriorityLevel() === ImmediatePriority
+		return SchedulerWithReactIntegration.getCurrentPriorityLevel() === SchedulerWithReactIntegration.ImmediatePriority
 			? ReactFiberLane.SyncLane
 			: ReactFiberLane.SyncBatchedLane;
 	}
@@ -472,7 +421,7 @@ export function scheduleUpdateOnFiber(fiber: Fiber, lane: Lane, eventTime: numbe
 		// Received an update to a tree that's in the middle of rendering.
 		warnAboutRenderPhaseUpdatesInDEV(fiber);
 
-		if (deferRenderPhaseUpdateToNextBatch || bit32.band(executionContext, RenderContext) === NoContext) {
+		if (ReactShared.ReactFeatureFlags.deferRenderPhaseUpdateToNextBatch || bit32.band(executionContext, RenderContext) === NoContext) {
 			workInProgressRootUpdatedLanes = ReactFiberLane.mergeLanes(workInProgressRootUpdatedLanes, lane);
 		}
 		if (workInProgressRootExitStatus === RootExitStatus.SuspendedWithDelay) {
@@ -482,7 +431,7 @@ export function scheduleUpdateOnFiber(fiber: Fiber, lane: Lane, eventTime: numbe
 		}
 	}
 
-	const priorityLevel = getCurrentPriorityLevel();
+	const priorityLevel = SchedulerWithReactIntegration.getCurrentPriorityLevel();
 
 	if (lane === ReactFiberLane.SyncLane) {
 		if (
@@ -504,14 +453,14 @@ export function scheduleUpdateOnFiber(fiber: Fiber, lane: Lane, eventTime: numbe
 			if (executionContext === NoContext) {
 				// Flush the synchronous work now, unless we're already working or inside a batch.
 				resetRenderTimer();
-				flushSyncCallbackQueue();
+				SchedulerWithReactIntegration.flushSyncCallbackQueue();
 			}
 		}
 	} else {
 		// Schedule a discrete update but only if it's not Sync.
 		if (
 			bit32.band(executionContext, DiscreteEventContext) !== NoContext &&
-			(priorityLevel === UserBlockingPriority || priorityLevel === ImmediatePriority)
+			(priorityLevel === SchedulerWithReactIntegration.UserBlockingPriority || priorityLevel === SchedulerWithReactIntegration.ImmediatePriority)
 		) {
 			// This is the result of a discrete event. Track the lowest priority discrete
 			// update per root so we can flush them early, if needed.
@@ -540,7 +489,7 @@ function markUpdateLaneFromFiberToRoot(sourceFiber: Fiber, lane: Lane): FiberRoo
 	if (alternate !== undefined) {
 		alternate.lanes = ReactFiberLane.mergeLanes(alternate.lanes, lane);
 	}
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (
 			alternate === undefined &&
 			bit32.band(sourceFiber.flags, bit32.bor(ReactFiberFlags.Placement, ReactFiberFlags.Hydrating)) !==
@@ -558,7 +507,7 @@ function markUpdateLaneFromFiberToRoot(sourceFiber: Fiber, lane: Lane): FiberRoo
 		if (alternate !== undefined) {
 			alternate.childLanes = ReactFiberLane.mergeLanes(alternate.childLanes, lane);
 		} else {
-			if (__DEV__) {
+			if (ReactGlobals.__DEV__) {
 				if (
 					bit32.band(parent.flags, bit32.bor(ReactFiberFlags.Placement, ReactFiberFlags.Hydrating)) !==
 					ReactFiberFlags.NoFlags
@@ -594,7 +543,7 @@ function ensureRootIsScheduled(root: FiberRoot, currentTime: number): void {
 	if (nextLanes === ReactFiberLane.NoLanes) {
 		// Special case: There's nothing to work on.
 		if (existingCallbackNode !== undefined) {
-			cancelCallback(existingCallbackNode);
+			SchedulerWithReactIntegration.cancelCallback(existingCallbackNode);
 			root.callbackNode = undefined;
 			root.callbackPriority = ReactFiberLane.NoLanePriority;
 		}
@@ -609,21 +558,21 @@ function ensureRootIsScheduled(root: FiberRoot, currentTime: number): void {
 			return;
 		}
 		// The priority changed. Cancel the existing callback.
-		cancelCallback(existingCallbackNode);
+		SchedulerWithReactIntegration.cancelCallback(existingCallbackNode);
 	}
 
 	// Schedule a new callback.
 	let newCallbackNode: unknown;
 	if (newCallbackPriority === ReactFiberLane.SyncLanePriority) {
 		// Special case: Sync React callbacks are scheduled on a special internal queue.
-		newCallbackNode = scheduleSyncCallback(() => {
+		newCallbackNode = SchedulerWithReactIntegration.scheduleSyncCallback(() => {
 			const profileRunning = RobloxReactProfiling.profileRootBeforeUnitOfWork(root);
 			const ret = performSyncWorkOnRoot(root);
 			RobloxReactProfiling.profileRootAfterYielding(profileRunning);
 			return ret;
 		});
 	} else if (newCallbackPriority === ReactFiberLane.SyncBatchedLanePriority) {
-		newCallbackNode = scheduleCallback(ImmediatePriority, () => {
+		newCallbackNode = SchedulerWithReactIntegration.scheduleCallback(SchedulerWithReactIntegration.ImmediatePriority, () => {
 			const profileRunning = RobloxReactProfiling.profileRootBeforeUnitOfWork(root);
 			const ret = performSyncWorkOnRoot(root);
 			RobloxReactProfiling.profileRootAfterYielding(profileRunning);
@@ -631,7 +580,7 @@ function ensureRootIsScheduled(root: FiberRoot, currentTime: number): void {
 		});
 	} else {
 		const schedulerPriorityLevel = ReactFiberLane.lanePriorityToSchedulerPriority(newCallbackPriority);
-		newCallbackNode = scheduleCallback(schedulerPriorityLevel, () => {
+		newCallbackNode = SchedulerWithReactIntegration.scheduleCallback(schedulerPriorityLevel, () => {
 			const profileRunning = RobloxReactProfiling.profileRootBeforeUnitOfWork(root);
 			const ret = performConcurrentWorkOnRoot(root);
 			RobloxReactProfiling.profileRootAfterYielding(profileRunning);
@@ -650,7 +599,7 @@ function performConcurrentWorkOnRoot(root: FiberRoot): Scheduler.Callback | unde
 	currentEventWipLanes = ReactFiberLane.NoLanes;
 	currentEventPendingLanes = ReactFiberLane.NoLanes;
 
-	invariant(
+	ReactShared.invariant(
 		bit32.band(executionContext, bit32.bor(RenderContext, CommitContext)) === NoContext,
 		'Should not already be working.'
 	);
@@ -704,7 +653,7 @@ function performConcurrentWorkOnRoot(root: FiberRoot): Scheduler.Callback | unde
 			const fatalError = workInProgressRootFatalError;
 			prepareFreshStack(root, ReactFiberLane.NoLanes);
 			markRootSuspended(root, lanes);
-			ensureRootIsScheduled(root, now());
+			ensureRootIsScheduled(root, SchedulerWithReactIntegration.now());
 			error(fatalError);
 		}
 
@@ -716,7 +665,7 @@ function performConcurrentWorkOnRoot(root: FiberRoot): Scheduler.Callback | unde
 		finishConcurrentRender(root, exitStatus, lanes);
 	}
 
-	ensureRootIsScheduled(root, now());
+	ensureRootIsScheduled(root, SchedulerWithReactIntegration.now());
 	if (root.callbackNode === originalCallbackNode) {
 		// The task node scheduled for this root is the same one that's currently
 		// executing. Need to return a continuation.
@@ -737,12 +686,12 @@ let didWarnAboutUsingActInProd = false;
 
 function shouldForceFlushFallbacksInDEV(): boolean {
 	// Never force flush in production.
-	return __DEV__ && actingUpdatesScopeDepth > 0;
+	return ReactGlobals.__DEV__ && actingUpdatesScopeDepth > 0;
 }
 
 function finishConcurrentRender(root: FiberRoot, exitStatus: number, lanes: Lanes): void {
 	if (exitStatus === RootExitStatus.Incomplete || exitStatus === RootExitStatus.FatalErrored) {
-		invariant(false, 'Root did not complete. This is a bug in React.');
+		ReactShared.invariant(false, 'Root did not complete. This is a bug in React.');
 	} else if (exitStatus === RootExitStatus.Errored) {
 		// We should have already attempted to retry this tree. If we reached this
 		// point, it errored again. Commit it.
@@ -758,7 +707,7 @@ function finishConcurrentRender(root: FiberRoot, exitStatus: number, lanes: Lane
 			!shouldForceFlushFallbacksInDEV()
 		) {
 			// This render only included retries, no updates. Throttle committing retries.
-			const msUntilTimeout = globalMostRecentFallbackTime + FALLBACK_THROTTLE_MS - now();
+			const msUntilTimeout = globalMostRecentFallbackTime + FALLBACK_THROTTLE_MS - SchedulerWithReactIntegration.now();
 			// Don't bother with a very short suspense time.
 			if (msUntilTimeout > 10) {
 				const nextLanes = ReactFiberLane.getNextLanes(root, ReactFiberLane.NoLanes);
@@ -796,7 +745,7 @@ function finishConcurrentRender(root: FiberRoot, exitStatus: number, lanes: Lane
 			// This is not a transition, but we did trigger an avoided state.
 			const mostRecentEventTime = ReactFiberLane.getMostRecentEventTime(root, lanes);
 			const eventTimeMs = mostRecentEventTime;
-			const timeElapsedMs = now() - eventTimeMs;
+			const timeElapsedMs = SchedulerWithReactIntegration.now() - eventTimeMs;
 			const msUntilTimeout = jnd(timeElapsedMs) - timeElapsedMs;
 
 			// Don't bother with a very short suspense time.
@@ -811,7 +760,7 @@ function finishConcurrentRender(root: FiberRoot, exitStatus: number, lanes: Lane
 		// The work completed. Ready to commit.
 		commitRoot(root);
 	} else {
-		invariant(false, 'Unknown root exit status.');
+		ReactShared.invariant(false, 'Unknown root exit status.');
 	}
 }
 
@@ -825,7 +774,7 @@ function markRootSuspended(root: FiberRoot, suspendedLanes: Lanes): void {
 
 // This is the entry point for synchronous tasks that don't go through Scheduler.
 function performSyncWorkOnRoot(root: FiberRoot): undefined {
-	invariant(
+	ReactShared.invariant(
 		bit32.band(executionContext, bit32.bor(RenderContext, CommitContext)) === NoContext,
 		'Should not already be working.'
 	);
@@ -872,7 +821,7 @@ function performSyncWorkOnRoot(root: FiberRoot): undefined {
 		const fatalError = workInProgressRootFatalError;
 		prepareFreshStack(root, ReactFiberLane.NoLanes);
 		markRootSuspended(root, lanes);
-		ensureRootIsScheduled(root, now());
+		ensureRootIsScheduled(root, SchedulerWithReactIntegration.now());
 		error(fatalError);
 	}
 
@@ -884,17 +833,17 @@ function performSyncWorkOnRoot(root: FiberRoot): undefined {
 	commitRoot(root);
 
 	// Before exiting, make sure there's a callback scheduled for the next pending level.
-	ensureRootIsScheduled(root, now());
+	ensureRootIsScheduled(root, SchedulerWithReactIntegration.now());
 
 	return undefined;
 }
 
 export function flushRoot(root: FiberRoot, lanes: Lanes): void {
 	ReactFiberLane.markRootExpired(root, lanes);
-	ensureRootIsScheduled(root, now());
+	ensureRootIsScheduled(root, SchedulerWithReactIntegration.now());
 	if (bit32.band(executionContext, bit32.bor(RenderContext, CommitContext)) === NoContext) {
 		resetRenderTimer();
-		flushSyncCallbackQueue();
+		SchedulerWithReactIntegration.flushSyncCallbackQueue();
 	}
 }
 
@@ -904,9 +853,9 @@ export function getExecutionContext(): ExecutionContext {
 
 export function flushDiscreteUpdates(): void {
 	if (bit32.band(executionContext, bit32.bor(BatchedContext, RenderContext, CommitContext)) !== NoContext) {
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			if (bit32.band(executionContext, RenderContext) !== NoContext) {
-				console.error('unstable_flushDiscreteUpdates: Cannot flush updates when React is already rendering.');
+				ReactShared.console.error('unstable_flushDiscreteUpdates: Cannot flush updates when React is already rendering.');
 			}
 		}
 		// We're already rendering, so we can't synchronously flush pending work.
@@ -919,12 +868,12 @@ export function flushDiscreteUpdates(): void {
 }
 
 export function deferredUpdates<A>(fn: () => A): A {
-	if (decoupleUpdatePriorityFromScheduler) {
+	if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler) {
 		const previousLanePriority = ReactFiberLane.getCurrentUpdateLanePriority();
 		ReactFiberLane.setCurrentUpdateLanePriority(ReactFiberLane.DefaultLanePriority);
-		const [ok, result] = __YOLO__
-			? ([true, runWithPriority(NormalPriority, fn)] as const)
-			: xpcall(runWithPriority, describeError, NormalPriority, fn);
+		const [ok, result] = ReactGlobals.__YOLO__
+			? ([true, SchedulerWithReactIntegration.runWithPriority(SchedulerWithReactIntegration.NormalPriority, fn)] as const)
+			: xpcall(SchedulerWithReactIntegration.runWithPriority, ReactShared.describeError, SchedulerWithReactIntegration.NormalPriority, fn);
 
 		// finally
 		ReactFiberLane.setCurrentUpdateLanePriority(previousLanePriority);
@@ -934,7 +883,7 @@ export function deferredUpdates<A>(fn: () => A): A {
 		}
 		error(result);
 	}
-	return runWithPriority(NormalPriority, fn);
+	return SchedulerWithReactIntegration.runWithPriority(SchedulerWithReactIntegration.NormalPriority, fn);
 }
 
 function flushPendingDiscreteUpdates(): void {
@@ -945,25 +894,25 @@ function flushPendingDiscreteUpdates(): void {
 		rootsWithPendingDiscreteUpdates = undefined;
 		roots.forEach((root) => {
 			ReactFiberLane.markDiscreteUpdatesExpired(root);
-			ensureRootIsScheduled(root, now());
+			ensureRootIsScheduled(root, SchedulerWithReactIntegration.now());
 		});
 	}
 	// Now flush the immediate queue.
-	flushSyncCallbackQueue();
+	SchedulerWithReactIntegration.flushSyncCallbackQueue();
 }
 
 export function batchedUpdates<A, R>(fn: (a: A) => R, a: A): R {
 	const prevExecutionContext = executionContext;
 	executionContext = bit32.bor(executionContext, BatchedContext);
 
-	const [ok, result] = __YOLO__ ? ([true, fn(a)] as const) : xpcall(fn, describeError, a);
+	const [ok, result] = ReactGlobals.__YOLO__ ? ([true, fn(a)] as const) : xpcall(fn, ReactShared.describeError, a);
 
 	// finally
 	executionContext = prevExecutionContext;
 	if (executionContext === NoContext) {
 		// Flush the immediate callbacks that were scheduled during this batch.
 		resetRenderTimer();
-		flushSyncCallbackQueue();
+		SchedulerWithReactIntegration.flushSyncCallbackQueue();
 	}
 
 	if (ok) {
@@ -976,13 +925,13 @@ export function batchedEventUpdates<A, R>(fn: (a: A) => R, a: A): R {
 	const prevExecutionContext = executionContext;
 	executionContext = bit32.bor(executionContext, EventContext);
 
-	const [ok, result] = __YOLO__ ? ([true, fn(a)] as const) : xpcall(fn, describeError, a);
+	const [ok, result] = ReactGlobals.__YOLO__ ? ([true, fn(a)] as const) : xpcall(fn, ReactShared.describeError, a);
 
 	// finally
 	executionContext = prevExecutionContext;
 	if (executionContext === NoContext) {
 		resetRenderTimer();
-		flushSyncCallbackQueue();
+		SchedulerWithReactIntegration.flushSyncCallbackQueue();
 	}
 
 	if (ok) {
@@ -995,23 +944,23 @@ export function discreteUpdates<A, B, C, D, R>(fn: (a: A, b: B, c: C, d: D) => R
 	const prevExecutionContext = executionContext;
 	executionContext = bit32.bor(executionContext, DiscreteEventContext);
 
-	const previousLanePriority = decoupleUpdatePriorityFromScheduler
+	const previousLanePriority = ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler
 		? ReactFiberLane.getCurrentUpdateLanePriority()
 		: undefined;
-	if (decoupleUpdatePriorityFromScheduler) {
+	if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler) {
 		ReactFiberLane.setCurrentUpdateLanePriority(ReactFiberLane.InputDiscreteLanePriority);
 	}
 
-	const [ok, result] = xpcall(runWithPriority, describeError, UserBlockingPriority, () => fn(a, b, c, d));
+	const [ok, result] = xpcall(SchedulerWithReactIntegration.runWithPriority, ReactShared.describeError, SchedulerWithReactIntegration.UserBlockingPriority, () => fn(a, b, c, d));
 
 	// finally
-	if (decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
+	if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
 		ReactFiberLane.setCurrentUpdateLanePriority(previousLanePriority);
 	}
 	executionContext = prevExecutionContext;
 	if (executionContext === NoContext) {
 		resetRenderTimer();
-		flushSyncCallbackQueue();
+		SchedulerWithReactIntegration.flushSyncCallbackQueue();
 	}
 
 	if (ok) {
@@ -1025,13 +974,13 @@ export function unbatchedUpdates<A, R>(fn: (a: A) => R, a: A): R {
 	executionContext = bit32.band(executionContext, bit32.bnot(BatchedContext));
 	executionContext = bit32.bor(executionContext, LegacyUnbatchedContext);
 
-	const [ok, result] = __YOLO__ ? ([true, fn(a)] as const) : xpcall(fn, describeError, a);
+	const [ok, result] = ReactGlobals.__YOLO__ ? ([true, fn(a)] as const) : xpcall(fn, ReactShared.describeError, a);
 
 	// finally
 	executionContext = prevExecutionContext;
 	if (executionContext === NoContext) {
 		resetRenderTimer();
-		flushSyncCallbackQueue();
+		SchedulerWithReactIntegration.flushSyncCallbackQueue();
 	}
 
 	if (ok) {
@@ -1043,8 +992,8 @@ export function unbatchedUpdates<A, R>(fn: (a: A) => R, a: A): R {
 export function flushSync<A, R>(fn: ((a: A) => R) | undefined, a: A): R {
 	const prevExecutionContext = executionContext;
 	if (bit32.band(prevExecutionContext, bit32.bor(RenderContext, CommitContext)) !== NoContext) {
-		if (__DEV__) {
-			console.error(
+		if (ReactGlobals.__DEV__) {
+			ReactShared.console.error(
 				'flushSync was called from inside a lifecycle method. React cannot ' +
 					'flush when React is already rendering. Consider moving this call to ' +
 					'a scheduler task or micro task.'
@@ -1054,19 +1003,19 @@ export function flushSync<A, R>(fn: ((a: A) => R) | undefined, a: A): R {
 	}
 	executionContext = bit32.bor(executionContext, BatchedContext);
 
-	const previousLanePriority = decoupleUpdatePriorityFromScheduler
+	const previousLanePriority = ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler
 		? ReactFiberLane.getCurrentUpdateLanePriority()
 		: undefined;
-	if (decoupleUpdatePriorityFromScheduler) {
+	if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler) {
 		ReactFiberLane.setCurrentUpdateLanePriority(ReactFiberLane.SyncLanePriority);
 	}
 
 	let result: R;
 	let ok = true;
 	if (fn) {
-		const [okLocal, resultLocal] = __YOLO__
-			? ([true, runWithPriority(ImmediatePriority, () => fn(a))] as const)
-			: xpcall(runWithPriority, describeError, ImmediatePriority, () => fn(a));
+		const [okLocal, resultLocal] = ReactGlobals.__YOLO__
+			? ([true, SchedulerWithReactIntegration.runWithPriority(SchedulerWithReactIntegration.ImmediatePriority, () => fn(a))] as const)
+			: xpcall(SchedulerWithReactIntegration.runWithPriority, ReactShared.describeError, SchedulerWithReactIntegration.ImmediatePriority, () => fn(a));
 		ok = okLocal;
 		result = resultLocal as R;
 	} else {
@@ -1074,12 +1023,12 @@ export function flushSync<A, R>(fn: ((a: A) => R) | undefined, a: A): R {
 	}
 
 	// finally
-	if (decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
+	if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
 		ReactFiberLane.setCurrentUpdateLanePriority(previousLanePriority);
 	}
 	executionContext = prevExecutionContext;
 	// Flush the immediate callbacks that were scheduled during this batch.
-	flushSyncCallbackQueue();
+	SchedulerWithReactIntegration.flushSyncCallbackQueue();
 
 	if (!ok) {
 		error(result);
@@ -1091,23 +1040,23 @@ export function flushControlled(fn: () => any): void {
 	const prevExecutionContext = executionContext;
 	executionContext = bit32.bor(executionContext, BatchedContext);
 
-	const previousLanePriority = decoupleUpdatePriorityFromScheduler
+	const previousLanePriority = ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler
 		? ReactFiberLane.getCurrentUpdateLanePriority()
 		: undefined;
-	if (decoupleUpdatePriorityFromScheduler) {
+	if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler) {
 		ReactFiberLane.setCurrentUpdateLanePriority(ReactFiberLane.SyncLanePriority);
 	}
 
-	const [ok, result] = xpcall(runWithPriority, describeError, ImmediatePriority, fn);
+	const [ok, result] = xpcall(SchedulerWithReactIntegration.runWithPriority, ReactShared.describeError, SchedulerWithReactIntegration.ImmediatePriority, fn);
 
 	// finally
-	if (decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
+	if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
 		ReactFiberLane.setCurrentUpdateLanePriority(previousLanePriority);
 	}
 	executionContext = prevExecutionContext;
 	if (executionContext === NoContext) {
 		resetRenderTimer();
-		flushSyncCallbackQueue();
+		SchedulerWithReactIntegration.flushSyncCallbackQueue();
 	}
 
 	if (!ok) {
@@ -1158,11 +1107,11 @@ function prepareFreshStack(root: FiberRoot, lanes: Lanes): void {
 	workInProgressRootUpdatedLanes = ReactFiberLane.NoLanes;
 	workInProgressRootPingedLanes = ReactFiberLane.NoLanes;
 
-	if (enableSchedulerTracing) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		spawnedWorkDuringRender = undefined;
 	}
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		ReactStrictModeWarnings.discardPendingWarnings();
 	}
 }
@@ -1177,7 +1126,7 @@ function handleError(root: FiberRoot, thrownValue: unknown): void {
 		resetCurrentDebugFiberInDEV();
 		// TODO: I found and added this missing line while investigating a
 		// separate issue. Write a regression test using string refs.
-		ReactCurrentOwner.current = undefined;
+		ReactShared.ReactSharedInternals.ReactCurrentOwner.current = undefined;
 
 		if (erroredWork === undefined || erroredWork.return_ === undefined) {
 			// Expected to be working on a non-root fiber. This is a fatal error
@@ -1196,7 +1145,7 @@ function handleError(root: FiberRoot, thrownValue: unknown): void {
 		}
 
 		if (
-			enableProfilerTimer &&
+			ReactShared.ReactFeatureFlags.enableProfilerTimer &&
 			bit32.band(erroredWork.mode, ReactTypeOfMode.ProfileMode) !== ReactTypeOfMode.NoMode
 		) {
 			// Record the time spent rendering before an error was thrown. This
@@ -1222,7 +1171,7 @@ function handleError(root: FiberRoot, thrownValue: unknown): void {
 				renderDidError
 			);
 			completeUnitOfWork(erroredFiber);
-		}, describeError);
+		}, ReactShared.describeError);
 
 		if (!ok) {
 			// Something in the return path also threw.
@@ -1243,11 +1192,11 @@ function handleError(root: FiberRoot, thrownValue: unknown): void {
 }
 
 function pushDispatcher(): Dispatcher | undefined {
-	const prevDispatcher = ReactCurrentDispatcher.current;
+	const prevDispatcher = ReactShared.ReactSharedInternals.ReactCurrentDispatcher.current;
 
 	// We lazily load the ContextOnlyDispatcher and wrap it in a getter to
 	// match the Lua module's lazy-init convention.
-	ReactCurrentDispatcher.current = getContextOnlyDispatcher();
+	ReactShared.ReactSharedInternals.ReactCurrentDispatcher.current = getContextOnlyDispatcher();
 	if (prevDispatcher === undefined) {
 		// The React isomorphic package does not include a default dispatcher.
 		// Instead the first renderer will lazily attach one, in order to give
@@ -1258,12 +1207,12 @@ function pushDispatcher(): Dispatcher | undefined {
 }
 
 function popDispatcher(prevDispatcher: Dispatcher | undefined): void {
-	ReactCurrentDispatcher.current = prevDispatcher;
+	ReactShared.ReactSharedInternals.ReactCurrentDispatcher.current = prevDispatcher;
 }
 
 function pushInteractions(root: FiberRoot): Set<Interaction> | undefined {
-	if (enableSchedulerTracing) {
-		const interactionsRef = __interactionsRef!;
+	if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
+		const interactionsRef = Scheduler.tracing.__interactionsRef!;
 		const prevInteractions = interactionsRef.current;
 		interactionsRef.current = root.memoizedInteractions;
 		return prevInteractions;
@@ -1272,13 +1221,13 @@ function pushInteractions(root: FiberRoot): Set<Interaction> | undefined {
 }
 
 function popInteractions(prevInteractions: Set<Interaction> | undefined): void {
-	if (enableSchedulerTracing) {
-		__interactionsRef!.current = prevInteractions!;
+	if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
+		Scheduler.tracing.__interactionsRef!.current = prevInteractions!;
 	}
 }
 
 export function markCommitTimeOfFallback(): void {
-	globalMostRecentFallbackTime = now();
+	globalMostRecentFallbackTime = SchedulerWithReactIntegration.now();
 }
 
 export function markSkippedUpdateLanes(lane: Lane | Lanes): void {
@@ -1340,21 +1289,21 @@ function renderRootSync(root: FiberRoot, lanes: Lanes): number {
 
 	const prevInteractions = pushInteractions(root);
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logRenderStarted(lanes);
 		}
 	}
 
-	if (enableSchedulingProfiler) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 		SchedulingProfiler.markRenderStarted(lanes);
 	}
 
 	while (true) {
 		let ok: boolean;
 		let thrownValue: unknown;
-		if (!__YOLO__) {
-			[ok, thrownValue] = xpcall(workLoopSync, describeError);
+		if (!ReactGlobals.__YOLO__) {
+			[ok, thrownValue] = xpcall(workLoopSync, ReactShared.describeError);
 		} else {
 			ok = true;
 			workLoopSync();
@@ -1367,7 +1316,7 @@ function renderRootSync(root: FiberRoot, lanes: Lanes): number {
 		}
 	}
 	resetContextDependencies();
-	if (enableSchedulerTracing) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		popInteractions(prevInteractions);
 	}
 
@@ -1376,20 +1325,20 @@ function renderRootSync(root: FiberRoot, lanes: Lanes): number {
 
 	if (workInProgress !== undefined) {
 		// This is a sync render, so we should have finished the whole tree.
-		invariant(
+		ReactShared.invariant(
 			false,
 			'Cannot commit an incomplete root. This error is likely caused by a ' +
 				'bug in React. Please file an issue.'
 		);
 	}
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logRenderStopped();
 		}
 	}
 
-	if (enableSchedulingProfiler) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 		SchedulingProfiler.markRenderStopped();
 	}
 
@@ -1423,23 +1372,23 @@ function renderRootConcurrent(root: FiberRoot, lanes: Lanes): number {
 
 	const prevInteractions = pushInteractions(root);
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logRenderStarted(lanes);
 		}
 	}
 
-	if (enableSchedulingProfiler) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 		SchedulingProfiler.markRenderStarted(lanes);
 	}
 
 	while (true) {
 		let ok: boolean;
 		let thrownValue: unknown;
-		if (!__YOLO__) {
+		if (!ReactGlobals.__YOLO__) {
 			// The `"break"` sentinel mirrors the Lua port's workaround for `break`
 			// not being available inside a `pcall`.
-			[ok, thrownValue] = xpcall(workLoopConcurrent, describeError);
+			[ok, thrownValue] = xpcall(workLoopConcurrent, ReactShared.describeError);
 			if (ok) {
 				thrownValue = 'break';
 			}
@@ -1457,15 +1406,15 @@ function renderRootConcurrent(root: FiberRoot, lanes: Lanes): number {
 		}
 	}
 	resetContextDependencies();
-	if (enableSchedulerTracing) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		popInteractions(prevInteractions);
 	}
 
 	popDispatcher(prevDispatcher);
 	executionContext = prevExecutionContext;
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logRenderStopped();
 		}
 	}
@@ -1473,13 +1422,13 @@ function renderRootConcurrent(root: FiberRoot, lanes: Lanes): number {
 	// Check if the tree has completed.
 	if (workInProgress !== undefined) {
 		// Still work remaining.
-		if (enableSchedulingProfiler) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 			SchedulingProfiler.markRenderYielded();
 		}
 		return RootExitStatus.Incomplete;
 	} else {
 		// Completed the tree.
-		if (enableSchedulingProfiler) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 			SchedulingProfiler.markRenderStopped();
 		}
 
@@ -1494,7 +1443,7 @@ function renderRootConcurrent(root: FiberRoot, lanes: Lanes): number {
 
 function workLoopConcurrent(): void {
 	// Perform work until Scheduler asks us to yield.
-	while (workInProgress !== undefined && !shouldYield()) {
+	while (workInProgress !== undefined && !SchedulerWithReactIntegration.shouldYield()) {
 		performUnitOfWork(workInProgress);
 	}
 }
@@ -1508,7 +1457,7 @@ function performUnitOfWork(unitOfWork: Fiber): void {
 	setCurrentDebugFiberInDEV(unitOfWork);
 
 	let nextFiber: Fiber | undefined;
-	if (enableProfilerTimer && bit32.band(unitOfWork.mode, ReactTypeOfMode.ProfileMode) !== ReactTypeOfMode.NoMode) {
+	if (ReactShared.ReactFeatureFlags.enableProfilerTimer && bit32.band(unitOfWork.mode, ReactTypeOfMode.ProfileMode) !== ReactTypeOfMode.NoMode) {
 		ReactProfilerTimer.startProfilerTimer(unitOfWork);
 		nextFiber = beginWork(current, unitOfWork, subtreeRenderLanes);
 		ReactProfilerTimer.stopProfilerTimerIfRunningAndRecordDelta(unitOfWork, true);
@@ -1525,7 +1474,7 @@ function performUnitOfWork(unitOfWork: Fiber): void {
 		workInProgress = nextFiber;
 	}
 
-	ReactCurrentOwner.current = undefined;
+	ReactShared.ReactSharedInternals.ReactCurrentOwner.current = undefined;
 
 	RobloxReactProfiling.profileUnitOfWorkAfter(profileRunning);
 }
@@ -1544,7 +1493,7 @@ function completeUnitOfWork(unitOfWork: Fiber): void {
 			setCurrentDebugFiberInDEV(completedWork);
 			let nextFiber: Fiber | undefined;
 			if (
-				!enableProfilerTimer ||
+				!ReactShared.ReactFeatureFlags.enableProfilerTimer ||
 				bit32.band(completedWork.mode, ReactTypeOfMode.ProfileMode) === ReactTypeOfMode.NoMode
 			) {
 				nextFiber = completeWork(current, completedWork, subtreeRenderLanes);
@@ -1580,7 +1529,7 @@ function completeUnitOfWork(unitOfWork: Fiber): void {
 			}
 
 			if (
-				enableProfilerTimer &&
+				ReactShared.ReactFeatureFlags.enableProfilerTimer &&
 				bit32.band(completedWork.mode, ReactTypeOfMode.ProfileMode) !== ReactTypeOfMode.NoMode
 			) {
 				// Record the render duration for the fiber that errored.
@@ -1625,8 +1574,8 @@ function completeUnitOfWork(unitOfWork: Fiber): void {
 // Commit phase
 
 export function commitRoot(root: FiberRoot): void {
-	const renderPriorityLevel = getCurrentPriorityLevel();
-	runWithPriority(ImmediatePriority, () => {
+	const renderPriorityLevel = SchedulerWithReactIntegration.getCurrentPriorityLevel();
+	SchedulerWithReactIntegration.runWithPriority(SchedulerWithReactIntegration.ImmediatePriority, () => {
 		RobloxReactProfiling.profileCommitBefore();
 		const ret = commitRootImpl(root, renderPriorityLevel);
 		RobloxReactProfiling.profileCommitAfter();
@@ -1644,7 +1593,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 	} while (rootWithPendingPassiveEffects !== undefined);
 	flushRenderPhaseStrictModeWarningsInDEV();
 
-	invariant(
+	ReactShared.invariant(
 		bit32.band(executionContext, bit32.bor(RenderContext, CommitContext)) === NoContext,
 		'Should not already be working.'
 	);
@@ -1652,24 +1601,24 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 	const finishedWork = root.finishedWork;
 	const lanes = root.finishedLanes;
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logCommitStarted(lanes);
 		}
 	}
 
-	if (enableSchedulingProfiler) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 		SchedulingProfiler.markCommitStarted(lanes);
 	}
 
 	if (finishedWork === undefined) {
-		if (__DEV__) {
-			if (enableDebugTracing) {
+		if (ReactGlobals.__DEV__) {
+			if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 				DebugTracing.logCommitStopped();
 			}
 		}
 
-		if (enableSchedulingProfiler) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 			SchedulingProfiler.markCommitStopped(root);
 		}
 
@@ -1678,7 +1627,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 	root.finishedWork = undefined;
 	root.finishedLanes = ReactFiberLane.NoLanes;
 
-	invariant(
+	ReactShared.invariant(
 		finishedWork !== root.current,
 		'Cannot commit the same tree as before. This error is likely caused by ' +
 			'a bug in React. Please file an issue.'
@@ -1733,7 +1682,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 
 	if (subtreeHasEffects || rootHasEffect) {
 		let previousLanePriority: number | undefined;
-		if (decoupleUpdatePriorityFromScheduler) {
+		if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler) {
 			previousLanePriority = ReactFiberLane.getCurrentUpdateLanePriority();
 			ReactFiberLane.setCurrentUpdateLanePriority(ReactFiberLane.SyncLanePriority);
 		}
@@ -1743,7 +1692,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 		const prevInteractions = pushInteractions(root);
 
 		// Reset this to undefined before calling lifecycles.
-		ReactCurrentOwner.current = undefined;
+		ReactShared.ReactSharedInternals.ReactCurrentOwner.current = undefined;
 
 		// The first phase is the "before mutation" phase. We use this phase to
 		// read the state of the host tree right before we mutate it. This is
@@ -1756,7 +1705,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 		// We no longer need to track the active instance fiber.
 		focusedInstanceHandle = undefined;
 
-		if (enableProfilerTimer) {
+		if (ReactShared.ReactFeatureFlags.enableProfilerTimer) {
 			// Mark the current commit time to be shared by all Profilers in this
 			// batch. This enables them to be grouped later.
 			ReactProfilerTimer.recordCommitTime();
@@ -1778,38 +1727,38 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 
 		// The next phase is the layout phase, where we call effects that read
 		// the host tree after it's been mutated.
-		if (__DEV__) {
-			if (enableDebugTracing) {
+		if (ReactGlobals.__DEV__) {
+			if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 				DebugTracing.logLayoutEffectsStarted(lanes);
 			}
 		}
-		if (enableSchedulingProfiler) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 			SchedulingProfiler.markLayoutEffectsStarted(lanes);
 		}
 
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			setCurrentDebugFiberInDEV(finishedWork);
-			invokeGuardedCallback(
+			ReactShared.ReactErrorUtils.invokeGuardedCallback(
 				undefined,
-				recursivelyCommitLayoutEffects,
+				ReactFiberCommitWorkModule.recursivelyCommitLayoutEffects,
 				undefined,
 				finishedWork,
 				root,
 				captureCommitPhaseError,
 				schedulePassiveEffectCallback
 			);
-			if (hasCaughtError()) {
-				const error_ = clearCaughtError();
+			if (ReactShared.ReactErrorUtils.hasCaughtError()) {
+				const error_ = ReactShared.ReactErrorUtils.clearCaughtError();
 				captureCommitPhaseErrorOnRoot(finishedWork, finishedWork, error_);
 			}
 			resetCurrentDebugFiberInDEV();
 		} else {
 			let ok: boolean;
 			let result: unknown;
-			if (!__YOLO__) {
+			if (!ReactGlobals.__YOLO__) {
 				[ok, result] = xpcall(
-					recursivelyCommitLayoutEffects,
-					describeError,
+					ReactFiberCommitWorkModule.recursivelyCommitLayoutEffects,
+					ReactShared.describeError,
 					finishedWork,
 					root,
 					captureCommitPhaseError,
@@ -1817,7 +1766,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 				);
 			} else {
 				ok = true;
-				recursivelyCommitLayoutEffects(
+				ReactFiberCommitWorkModule.recursivelyCommitLayoutEffects(
 					finishedWork,
 					root,
 					captureCommitPhaseError,
@@ -1830,12 +1779,12 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 			}
 		}
 
-		if (__DEV__) {
-			if (enableDebugTracing) {
+		if (ReactGlobals.__DEV__) {
+			if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 				DebugTracing.logLayoutEffectsStopped();
 			}
 		}
-		if (enableSchedulingProfiler) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 			SchedulingProfiler.markLayoutEffectsStopped();
 		}
 
@@ -1846,7 +1795,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 		) {
 			if (!rootDoesHavePassiveEffects) {
 				rootDoesHavePassiveEffects = true;
-				scheduleCallback(NormalPriority, () => {
+				SchedulerWithReactIntegration.scheduleCallback(SchedulerWithReactIntegration.NormalPriority, () => {
 					flushPassiveEffects();
 				});
 			}
@@ -1854,21 +1803,21 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 
 		// Tell the host to yield at the end of the frame, so it has an
 		// opportunity to paint.
-		requestPaint();
+		SchedulerWithReactIntegration.requestPaint();
 
-		if (enableSchedulerTracing) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 			popInteractions(prevInteractions);
 		}
 		executionContext = prevExecutionContext;
 
-		if (decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
+		if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler && previousLanePriority !== undefined) {
 			// Reset the priority to the previous non-sync value.
 			ReactFiberLane.setCurrentUpdateLanePriority(previousLanePriority);
 		}
 	} else {
 		// No effects.
 		root.current = finishedWork;
-		if (enableProfilerTimer) {
+		if (ReactShared.ReactFeatureFlags.enableProfilerTimer) {
 			ReactProfilerTimer.recordCommitTime();
 		}
 	}
@@ -1889,7 +1838,7 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 
 	// Check if there's remaining work on this root.
 	if (remainingLanes !== ReactFiberLane.NoLanes) {
-		if (enableSchedulerTracing) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 			if (spawnedWorkDuringRender !== undefined) {
 				const expirationTimes = spawnedWorkDuringRender;
 				spawnedWorkDuringRender = undefined;
@@ -1905,13 +1854,13 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 		legacyErrorBoundariesThatAlreadyFailed = undefined;
 	}
 
-	if (__DEV__ && enableDoubleInvokingEffects) {
+	if (ReactGlobals.__DEV__ && ReactShared.ReactFeatureFlags.enableDoubleInvokingEffects) {
 		if (!rootDidHavePassiveEffects) {
 			commitDoubleInvokeEffectsInDEV(root.current, false);
 		}
 	}
 
-	if (enableSchedulerTracing) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		if (!rootDidHavePassiveEffects) {
 			// If there are no passive effects, then we can complete the pending
 			// interactions. Otherwise, we'll wait until after the passive effects
@@ -1935,13 +1884,13 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 
 	onCommitRootDevTools(finishedWork.stateNode, renderPriorityLevel);
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		onCommitRootTestSelector();
 	}
 
 	// Always call this before exiting `commitRoot`, to ensure that any
 	// additional work on this root is scheduled.
-	ensureRootIsScheduled(root, now());
+	ensureRootIsScheduled(root, SchedulerWithReactIntegration.now());
 
 	if (hasUncaughtError) {
 		hasUncaughtError = false;
@@ -1951,13 +1900,13 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 	}
 
 	if (bit32.band(executionContext, LegacyUnbatchedContext) !== NoContext) {
-		if (__DEV__) {
-			if (enableDebugTracing) {
+		if (ReactGlobals.__DEV__) {
+			if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 				DebugTracing.logCommitStopped();
 			}
 		}
 
-		if (enableSchedulingProfiler) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 			SchedulingProfiler.markCommitStopped(root);
 		}
 
@@ -1969,15 +1918,15 @@ function commitRootImpl(root: FiberRoot, renderPriorityLevel: ReactPriorityLevel
 	}
 
 	// If layout work was scheduled, flush it now.
-	flushSyncCallbackQueue();
+	SchedulerWithReactIntegration.flushSyncCallbackQueue();
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logCommitStopped();
 		}
 	}
 
-	if (enableSchedulingProfiler) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 		SchedulingProfiler.markCommitStopped(root);
 	}
 }
@@ -1996,19 +1945,19 @@ function commitBeforeMutationEffects(firstChild: Fiber): void {
 			}
 		}
 
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			setCurrentDebugFiberInDEV(fiber);
-			invokeGuardedCallback(undefined, commitBeforeMutationEffectsImpl, undefined, fiber);
-			if (hasCaughtError()) {
-				const error_ = clearCaughtError();
+			ReactShared.ReactErrorUtils.invokeGuardedCallback(undefined, commitBeforeMutationEffectsImpl, undefined, fiber);
+			if (ReactShared.ReactErrorUtils.hasCaughtError()) {
+				const error_ = ReactShared.ReactErrorUtils.clearCaughtError();
 				captureCommitPhaseError(fiber, fiber.return_, error_);
 			}
 			resetCurrentDebugFiberInDEV();
 		} else {
 			let ok: boolean;
 			let error_: unknown;
-			if (!__YOLO__) {
-				[ok, error_] = xpcall(commitBeforeMutationEffectsImpl, describeError, fiber);
+			if (!ReactGlobals.__YOLO__) {
+				[ok, error_] = xpcall(commitBeforeMutationEffectsImpl, ReactShared.describeError, fiber);
 			} else {
 				ok = true;
 				commitBeforeMutationEffectsImpl(fiber);
@@ -2031,7 +1980,7 @@ function commitBeforeMutationEffectsImpl(fiber: Fiber): void {
 		// subtree.
 		if (
 			fiber.tag === ReactWorkTags.SuspenseComponent &&
-			isSuspenseBoundaryBeingHidden(current, fiber) &&
+			ReactFiberCommitWorkModule.isSuspenseBoundaryBeingHidden(current, fiber) &&
 			doesFiberContain(fiber, focusedInstanceHandle)
 		) {
 			shouldFireAfterActiveInstanceBlur = true;
@@ -2041,7 +1990,7 @@ function commitBeforeMutationEffectsImpl(fiber: Fiber): void {
 
 	if (bit32.band(flags, ReactFiberFlags.Snapshot) !== ReactFiberFlags.NoFlags) {
 		setCurrentDebugFiberInDEV(fiber);
-		commitBeforeMutationLifeCycles(current, fiber);
+		ReactFiberCommitWorkModule.commitBeforeMutationLifeCycles(current, fiber);
 		resetCurrentDebugFiberInDEV();
 	}
 
@@ -2050,7 +1999,7 @@ function commitBeforeMutationEffectsImpl(fiber: Fiber): void {
 		// earliest opportunity.
 		if (!rootDoesHavePassiveEffects) {
 			rootDoesHavePassiveEffects = true;
-			scheduleCallback(NormalPriority, () => {
+			SchedulerWithReactIntegration.scheduleCallback(SchedulerWithReactIntegration.NormalPriority, () => {
 				flushPassiveEffects();
 			});
 		}
@@ -2073,8 +2022,8 @@ function commitMutationEffects(firstChild: Fiber, root: FiberRoot, renderPriorit
 		if (deletions !== undefined) {
 			for (const childToDelete of deletions) {
 				const [ok, error_] = xpcall(
-					commitDeletion,
-					describeError,
+					ReactFiberCommitWorkModule.commitDeletion,
+					ReactShared.describeError,
 					root,
 					childToDelete,
 					fiber,
@@ -2093,19 +2042,19 @@ function commitMutationEffects(firstChild: Fiber, root: FiberRoot, renderPriorit
 			}
 		}
 
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			setCurrentDebugFiberInDEV(fiber);
-			invokeGuardedCallback(undefined, commitMutationEffectsImpl, undefined, fiber, root, renderPriorityLevel);
-			if (hasCaughtError()) {
-				const error_ = clearCaughtError();
+			ReactShared.ReactErrorUtils.invokeGuardedCallback(undefined, commitMutationEffectsImpl, undefined, fiber, root, renderPriorityLevel);
+			if (ReactShared.ReactErrorUtils.hasCaughtError()) {
+				const error_ = ReactShared.ReactErrorUtils.clearCaughtError();
 				captureCommitPhaseError(fiber, fiber.return_, error_);
 			}
 			resetCurrentDebugFiberInDEV();
 		} else {
 			let ok: boolean;
 			let result: unknown;
-			if (!__YOLO__) {
-				[ok, result] = xpcall(commitMutationEffectsImpl, describeError, fiber, root, renderPriorityLevel);
+			if (!ReactGlobals.__YOLO__) {
+				[ok, result] = xpcall(commitMutationEffectsImpl, ReactShared.describeError, fiber, root, renderPriorityLevel);
 			} else {
 				ok = true;
 				commitMutationEffectsImpl(fiber, root, renderPriorityLevel);
@@ -2124,7 +2073,7 @@ function commitMutationEffectsImpl(fiber: Fiber, _root: FiberRoot, _renderPriori
 	if (bit32.band(flags, ReactFiberFlags.Ref) !== 0) {
 		const current = fiber.alternate;
 		if (current !== undefined) {
-			commitDetachRef(current);
+			ReactFiberCommitWorkModule.commitDetachRef(current);
 		}
 	}
 
@@ -2137,21 +2086,21 @@ function commitMutationEffectsImpl(fiber: Fiber, _root: FiberRoot, _renderPriori
 		bit32.bor(ReactFiberFlags.Placement, ReactFiberFlags.Update, ReactFiberFlags.Hydrating)
 	);
 	if (primaryFlags === ReactFiberFlags.Placement) {
-		commitPlacement(fiber);
+		ReactFiberCommitWorkModule.commitPlacement(fiber);
 		// Clear the "placement" from effect tag so that we know that this is
 		// inserted, before any life-cycles like componentDidMount gets called.
 		fiber.flags = bit32.band(fiber.flags, bit32.bnot(ReactFiberFlags.Placement));
 	} else if (primaryFlags === ReactFiberFlags.PlacementAndUpdate) {
 		// Placement.
-		commitPlacement(fiber);
+		ReactFiberCommitWorkModule.commitPlacement(fiber);
 		fiber.flags = bit32.band(fiber.flags, bit32.bnot(ReactFiberFlags.Placement));
 
 		// Update.
 		const current = fiber.alternate;
-		commitWork(current, fiber);
+		ReactFiberCommitWorkModule.commitWork(current, fiber);
 	} else if (primaryFlags === ReactFiberFlags.Update) {
 		const current = fiber.alternate;
-		commitWork(current, fiber);
+		ReactFiberCommitWorkModule.commitWork(current, fiber);
 	}
 }
 
@@ -2160,7 +2109,7 @@ function commitMutationEffectsImpl(fiber: Fiber, _root: FiberRoot, _renderPriori
 export function schedulePassiveEffectCallback(): void {
 	if (!rootDoesHavePassiveEffects) {
 		rootDoesHavePassiveEffects = true;
-		scheduleCallback(NormalPriority, () => {
+		SchedulerWithReactIntegration.scheduleCallback(SchedulerWithReactIntegration.NormalPriority, () => {
 			flushPassiveEffects();
 		});
 	}
@@ -2176,18 +2125,18 @@ function flushPassiveEffectsImpl(): boolean {
 	rootWithPendingPassiveEffects = undefined;
 	pendingPassiveEffectsLanes = ReactFiberLane.NoLanes;
 
-	invariant(
+	ReactShared.invariant(
 		bit32.band(executionContext, bit32.bor(RenderContext, CommitContext)) === NoContext,
 		'Cannot flush passive effects while already rendering.'
 	);
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logPassiveEffectsStarted(lanes);
 		}
 	}
 
-	if (enableSchedulingProfiler) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 		SchedulingProfiler.markPassiveEffectsStarted(lanes);
 	}
 
@@ -2201,28 +2150,28 @@ function flushPassiveEffectsImpl(): boolean {
 	flushPassiveUnmountEffects(root.current);
 	flushPassiveMountEffects(root, root.current);
 
-	if (__DEV__) {
-		if (enableDebugTracing) {
+	if (ReactGlobals.__DEV__) {
+		if (ReactShared.ReactFeatureFlags.enableDebugTracing) {
 			DebugTracing.logPassiveEffectsStopped();
 		}
 	}
 
-	if (enableSchedulingProfiler) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulingProfiler) {
 		SchedulingProfiler.markPassiveEffectsStopped(root);
 	}
 
-	if (__DEV__ && enableDoubleInvokingEffects) {
+	if (ReactGlobals.__DEV__ && ReactShared.ReactFeatureFlags.enableDoubleInvokingEffects) {
 		commitDoubleInvokeEffectsInDEV(root.current, true);
 	}
 
-	if (enableSchedulerTracing) {
+	if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		popInteractions(prevInteractions);
 		finishPendingInteractions(root, lanes);
 	}
 
 	executionContext = prevExecutionContext;
 
-	flushSyncCallbackQueue();
+	SchedulerWithReactIntegration.flushSyncCallbackQueue();
 
 	// If additional passive effects were scheduled, increment a counter. If this
 	// exceeds the limit, we'll fire a warning.
@@ -2237,21 +2186,21 @@ function flushPassiveEffectsImpl(): boolean {
 
 // Returns whether passive effects were flushed.
 export function flushPassiveEffects(): boolean {
-	if (pendingPassiveEffectsRenderPriority !== NoPriority) {
+	if (pendingPassiveEffectsRenderPriority !== SchedulerWithReactIntegration.NoPriority) {
 		const priorityLevel =
-			pendingPassiveEffectsRenderPriority > NormalPriority ? NormalPriority : pendingPassiveEffectsRenderPriority;
-		pendingPassiveEffectsRenderPriority = NoPriority;
-		if (decoupleUpdatePriorityFromScheduler) {
+			pendingPassiveEffectsRenderPriority > SchedulerWithReactIntegration.NormalPriority ? SchedulerWithReactIntegration.NormalPriority : pendingPassiveEffectsRenderPriority;
+		pendingPassiveEffectsRenderPriority = SchedulerWithReactIntegration.NoPriority;
+		if (ReactShared.ReactFeatureFlags.decoupleUpdatePriorityFromScheduler) {
 			const previousLanePriority = ReactFiberLane.getCurrentUpdateLanePriority();
 
 			ReactFiberLane.setCurrentUpdateLanePriority(ReactFiberLane.schedulerPriorityToLanePriority(priorityLevel));
 			let ok: boolean;
 			let result: unknown;
-			if (!__YOLO__) {
-				[ok, result] = xpcall(runWithPriority, describeError, priorityLevel, flushPassiveEffectsImpl);
+			if (!ReactGlobals.__YOLO__) {
+				[ok, result] = xpcall(SchedulerWithReactIntegration.runWithPriority, ReactShared.describeError, priorityLevel, flushPassiveEffectsImpl);
 			} else {
 				ok = true;
-				result = runWithPriority(priorityLevel, flushPassiveEffectsImpl);
+				result = SchedulerWithReactIntegration.runWithPriority(priorityLevel, flushPassiveEffectsImpl);
 			}
 
 			// finally
@@ -2262,7 +2211,7 @@ export function flushPassiveEffects(): boolean {
 			}
 			return result as boolean;
 		}
-		return runWithPriority(priorityLevel, flushPassiveEffectsImpl);
+		return SchedulerWithReactIntegration.runWithPriority(priorityLevel, flushPassiveEffectsImpl);
 	}
 	return false;
 }
@@ -2271,7 +2220,7 @@ function flushPassiveMountEffects(root: FiberRoot, firstChild: Fiber): void {
 	let fiber: Fiber | undefined = firstChild;
 	while (fiber !== undefined) {
 		let prevProfilerOnStack: Fiber | undefined;
-		if (enableProfilerTimer && enableProfilerCommitHooks) {
+		if (ReactShared.ReactFeatureFlags.enableProfilerTimer && ReactShared.ReactFeatureFlags.enableProfilerCommitHooks) {
 			if (fiber.tag === ReactWorkTags.Profiler) {
 				prevProfilerOnStack = nearestProfilerOnStack;
 				nearestProfilerOnStack = fiber;
@@ -2285,22 +2234,22 @@ function flushPassiveMountEffects(root: FiberRoot, firstChild: Fiber): void {
 		}
 
 		if (bit32.band(fiber.flags, ReactFiberFlags.Passive) !== ReactFiberFlags.NoFlags) {
-			if (__DEV__) {
+			if (ReactGlobals.__DEV__) {
 				setCurrentDebugFiberInDEV(fiber);
-				invokeGuardedCallback(undefined, commitPassiveMount, undefined, root, fiber);
-				if (hasCaughtError()) {
-					const error_ = clearCaughtError();
+				ReactShared.ReactErrorUtils.invokeGuardedCallback(undefined, ReactFiberCommitWorkModule.commitPassiveMount, undefined, root, fiber);
+				if (ReactShared.ReactErrorUtils.hasCaughtError()) {
+					const error_ = ReactShared.ReactErrorUtils.clearCaughtError();
 					captureCommitPhaseError(fiber, fiber.return_, error_);
 				}
 				resetCurrentDebugFiberInDEV();
 			} else {
 				let ok: boolean;
 				let error_: unknown;
-				if (!__YOLO__) {
-					[ok, error_] = xpcall(commitPassiveMount, describeError, root, fiber);
+				if (!ReactGlobals.__YOLO__) {
+					[ok, error_] = xpcall(ReactFiberCommitWorkModule.commitPassiveMount, ReactShared.describeError, root, fiber);
 				} else {
 					ok = true;
-					commitPassiveMount(root, fiber);
+					ReactFiberCommitWorkModule.commitPassiveMount(root, fiber);
 				}
 
 				if (!ok) {
@@ -2309,7 +2258,7 @@ function flushPassiveMountEffects(root: FiberRoot, firstChild: Fiber): void {
 			}
 		}
 
-		if (enableProfilerTimer && enableProfilerCommitHooks) {
+		if (ReactShared.ReactFeatureFlags.enableProfilerTimer && ReactShared.ReactFeatureFlags.enableProfilerCommitHooks) {
 			if (fiber.tag === ReactWorkTags.Profiler) {
 				// Bubble times to the next nearest ancestor Profiler.
 				if (prevProfilerOnStack !== undefined) {
@@ -2352,7 +2301,7 @@ function flushPassiveUnmountEffects(firstChild: Fiber): void {
 		const primaryFlags = bit32.band(fiber.flags, ReactFiberFlags.Passive);
 		if (primaryFlags !== ReactFiberFlags.NoFlags) {
 			setCurrentDebugFiberInDEV(fiber);
-			commitPassiveUnmount(fiber);
+			ReactFiberCommitWorkModule.commitPassiveUnmount(fiber);
 			resetCurrentDebugFiberInDEV();
 		}
 
@@ -2372,7 +2321,7 @@ function flushPassiveUnmountEffectsInsideOfDeletedTree(fiberToDelete: Fiber, nea
 
 	if (bit32.band(fiberToDelete.flags, ReactFiberFlags.PassiveStatic) !== ReactFiberFlags.NoFlags) {
 		setCurrentDebugFiberInDEV(fiberToDelete);
-		commitPassiveUnmountInsideDeletedTree(fiberToDelete, nearestMountedAncestor);
+		ReactFiberCommitWorkModule.commitPassiveUnmountInsideDeletedTree(fiberToDelete, nearestMountedAncestor);
 		resetCurrentDebugFiberInDEV();
 	}
 }
@@ -2428,7 +2377,7 @@ export function captureCommitPhaseError(
 	}
 
 	let fiber: Fiber | undefined;
-	if (skipUnmountedBoundaries) {
+	if (ReactShared.ReactFeatureFlags.skipUnmountedBoundaries) {
 		fiber = nearestMountedAncestor;
 	} else {
 		fiber = sourceFiber.return_;
@@ -2487,7 +2436,7 @@ export function pingSuspendedRoot(root: FiberRoot, wakeable: Wakeable, pingedLan
 			workInProgressRootExitStatus === RootExitStatus.SuspendedWithDelay ||
 			(workInProgressRootExitStatus === RootExitStatus.Suspended &&
 				ReactFiberLane.includesOnlyRetries(workInProgressRootRenderLanes) &&
-				now() - globalMostRecentFallbackTime < FALLBACK_THROTTLE_MS)
+				SchedulerWithReactIntegration.now() - globalMostRecentFallbackTime < FALLBACK_THROTTLE_MS)
 		) {
 			// Restart from the root.
 			prepareFreshStack(root, ReactFiberLane.NoLanes);
@@ -2560,7 +2509,7 @@ function checkForNestedUpdates(): void {
 	if (nestedUpdateCount > NESTED_UPDATE_LIMIT) {
 		nestedUpdateCount = 0;
 		rootWithNestedUpdates = undefined;
-		invariant(
+		ReactShared.invariant(
 			false,
 			'Maximum update depth exceeded. This can happen when a component ' +
 				'repeatedly calls setState inside componentWillUpdate or ' +
@@ -2569,10 +2518,10 @@ function checkForNestedUpdates(): void {
 		);
 	}
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (nestedPassiveUpdateCount > NESTED_PASSIVE_UPDATE_LIMIT) {
 			nestedPassiveUpdateCount = 0;
-			console.error(
+			ReactShared.console.error(
 				'Maximum update depth exceeded. This can happen when a component ' +
 					"calls setState inside useEffect, but useEffect either doesn't " +
 					'have a dependency array, or one of the dependencies changes on ' +
@@ -2594,26 +2543,26 @@ export function retryDehydratedSuspenseBoundary(boundaryFiber: Fiber): void {
 // Strict-mode warnings + double-invoked effects (DEV only).
 
 function flushRenderPhaseStrictModeWarningsInDEV(): void {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		ReactStrictModeWarnings.flushLegacyContextWarning();
 
-		if (warnAboutDeprecatedLifecycles) {
+		if (ReactShared.ReactFeatureFlags.warnAboutDeprecatedLifecycles) {
 			ReactStrictModeWarnings.flushPendingUnsafeLifecycleWarnings();
 		}
 	}
 }
 
 function commitDoubleInvokeEffectsInDEV(fiber: Fiber, hasPassiveEffects: boolean): void {
-	if (__DEV__ && enableDoubleInvokingEffects) {
+	if (ReactGlobals.__DEV__ && ReactShared.ReactFeatureFlags.enableDoubleInvokingEffects) {
 		setCurrentDebugFiberInDEV(fiber);
-		invokeEffectsInDev(fiber, ReactFiberFlags.MountLayoutDev, invokeLayoutEffectUnmountInDEV);
+		invokeEffectsInDev(fiber, ReactFiberFlags.MountLayoutDev, ReactFiberCommitWorkModule.invokeLayoutEffectUnmountInDEV);
 		if (hasPassiveEffects) {
-			invokeEffectsInDev(fiber, ReactFiberFlags.MountPassiveDev, invokePassiveEffectUnmountInDEV);
+			invokeEffectsInDev(fiber, ReactFiberFlags.MountPassiveDev, ReactFiberCommitWorkModule.invokePassiveEffectUnmountInDEV);
 		}
 
-		invokeEffectsInDev(fiber, ReactFiberFlags.MountLayoutDev, invokeLayoutEffectMountInDEV);
+		invokeEffectsInDev(fiber, ReactFiberFlags.MountLayoutDev, ReactFiberCommitWorkModule.invokeLayoutEffectMountInDEV);
 		if (hasPassiveEffects) {
-			invokeEffectsInDev(fiber, ReactFiberFlags.MountPassiveDev, invokePassiveEffectMountInDEV);
+			invokeEffectsInDev(fiber, ReactFiberFlags.MountPassiveDev, ReactFiberCommitWorkModule.invokePassiveEffectMountInDEV);
 		}
 		resetCurrentDebugFiberInDEV();
 	}
@@ -2624,7 +2573,7 @@ function invokeEffectsInDev(
 	fiberFlags: ReactFiberFlags.Flags,
 	invokeEffectFn: (fiber: Fiber) => void
 ): void {
-	if (__DEV__ && enableDoubleInvokingEffects) {
+	if (ReactGlobals.__DEV__ && ReactShared.ReactFeatureFlags.enableDoubleInvokingEffects) {
 		let fiber: Fiber | undefined = firstChild;
 		while (fiber !== undefined) {
 			const child = fiber.child;
@@ -2646,7 +2595,7 @@ function invokeEffectsInDev(
 let didWarnStateUpdateForNotYetMountedComponent: Record<string, boolean> | undefined;
 
 function warnAboutUpdateOnNotYetMountedFiberInDEV(fiber: Fiber): void {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (bit32.band(executionContext, RenderContext) !== NoContext) {
 			// We let the other warning about render phase updates deal with this one.
 			return;
@@ -2673,7 +2622,7 @@ function warnAboutUpdateOnNotYetMountedFiberInDEV(fiber: Fiber): void {
 
 		// We show the whole stack but dedupe on the top component's name because
 		// the problematic code almost always lies inside that component.
-		const componentName = getComponentName(fiber.type) ?? 'ReactComponent';
+		const componentName = ReactShared.getComponentName(fiber.type) ?? 'ReactComponent';
 		if (didWarnStateUpdateForNotYetMountedComponent !== undefined) {
 			if (didWarnStateUpdateForNotYetMountedComponent[componentName]) {
 				return;
@@ -2686,7 +2635,7 @@ function warnAboutUpdateOnNotYetMountedFiberInDEV(fiber: Fiber): void {
 		const previousFiber = ReactCurrentFiber.current;
 		const [ok, result] = pcall(() => {
 			setCurrentDebugFiberInDEV(fiber);
-			console.error(
+			ReactShared.console.error(
 				"Can't perform a React state update on a component that hasn't mounted yet. " +
 					'This indicates that you have a side-effect in your render function that ' +
 					'asynchronously later calls tries to update the component. Move this work to ' +
@@ -2710,14 +2659,14 @@ function warnAboutUpdateOnNotYetMountedFiberInDEV(fiber: Fiber): void {
 // In DEV builds with guarded-callback replay, beginWork is reassigned to a
 // wrapper that replays a failed unit of work so debuggers see it as an
 // uncaught error (mirrors ReactErrorUtils).
-if (__DEV__ && replayFailedUnitOfWorkWithInvokeGuardedCallback) {
+if (ReactGlobals.__DEV__ && ReactShared.ReactFeatureFlags.replayFailedUnitOfWorkWithInvokeGuardedCallback) {
 	beginWork = (current, unitOfWork, lanes) => {
 		// Before entering the begin phase, copy the work-in-progress onto a dummy
 		// fiber. If beginWork throws, we'll use this to reset the state.
 		const originalWorkInProgressCopy = ReactFiber.assignFiberPropertiesInDEV(undefined, unitOfWork);
-		const [ok, result] = __YOLO__
+		const [ok, result] = ReactGlobals.__YOLO__
 			? ([true, originalBeginWork(current, unitOfWork, lanes)] as const)
-			: xpcall(originalBeginWork, describeError, current, unitOfWork, lanes);
+			: xpcall(originalBeginWork, ReactShared.describeError, current, unitOfWork, lanes);
 		if (!ok) {
 			const originalError: unknown = result;
 
@@ -2743,16 +2692,16 @@ if (__DEV__ && replayFailedUnitOfWorkWithInvokeGuardedCallback) {
 			// Restore the original properties of the fiber.
 			ReactFiber.assignFiberPropertiesInDEV(unitOfWork, originalWorkInProgressCopy);
 
-			if (enableProfilerTimer && bit32.band(unitOfWork.mode, ReactTypeOfMode.ProfileMode) !== 0) {
+			if (ReactShared.ReactFeatureFlags.enableProfilerTimer && bit32.band(unitOfWork.mode, ReactTypeOfMode.ProfileMode) !== 0) {
 				// Reset the profiler timer.
 				ReactProfilerTimer.startProfilerTimer(unitOfWork);
 			}
 
 			// Run beginWork again.
-			invokeGuardedCallback(undefined, originalBeginWork, undefined, current, unitOfWork, lanes);
+			ReactShared.ReactErrorUtils.invokeGuardedCallback(undefined, originalBeginWork, undefined, current, unitOfWork, lanes);
 
-			if (hasCaughtError()) {
-				const replayError = clearCaughtError();
+			if (ReactShared.ReactErrorUtils.hasCaughtError()) {
+				const replayError = ReactShared.ReactErrorUtils.clearCaughtError();
 				// `invokeGuardedCallback` sometimes sets an expando `_suppressLogging`.
 				// Rethrow this error instead of the original one.
 				error(replayError);
@@ -2768,12 +2717,12 @@ if (__DEV__ && replayFailedUnitOfWorkWithInvokeGuardedCallback) {
 
 let didWarnAboutUpdateInRender = false;
 let didWarnAboutUpdateInRenderForAnotherComponent: Record<string, boolean | undefined> | undefined;
-if (__DEV__) {
+if (ReactGlobals.__DEV__) {
 	didWarnAboutUpdateInRenderForAnotherComponent = {};
 }
 
 function warnAboutRenderPhaseUpdatesInDEV(fiber: Fiber): void {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (
 			ReactCurrentFiber.isRendering &&
 			bit32.band(executionContext, RenderContext) !== NoContext &&
@@ -2785,14 +2734,14 @@ function warnAboutRenderPhaseUpdatesInDEV(fiber: Fiber): void {
 				fiber.tag === ReactWorkTags.SimpleMemoComponent
 			) {
 				const renderingComponentName =
-					workInProgress !== undefined ? (getComponentName(workInProgress.type) ?? 'Unknown') : 'Unknown';
+					workInProgress !== undefined ? (ReactShared.getComponentName(workInProgress.type) ?? 'Unknown') : 'Unknown';
 				// Dedupe by the rendering component because it's the one that needs to be fixed.
 				const dedupeKey = renderingComponentName;
 				const warnedFor = didWarnAboutUpdateInRenderForAnotherComponent;
 				if (warnedFor !== undefined && warnedFor[dedupeKey] === undefined) {
 					warnedFor[dedupeKey] = true;
-					const setStateComponentName = getComponentName(fiber.type) ?? 'Unknown';
-					console.error(
+					const setStateComponentName = ReactShared.getComponentName(fiber.type) ?? 'Unknown';
+					ReactShared.console.error(
 						'Cannot update a component (`%s`) while rendering a ' +
 							'different component (`%s`). To locate the bad setState() call inside `%s`, ' +
 							'follow the stack trace as described in https://reactjs.org/link/setstate-in-render',
@@ -2803,7 +2752,7 @@ function warnAboutRenderPhaseUpdatesInDEV(fiber: Fiber): void {
 				}
 			} else if (fiber.tag === ReactWorkTags.ClassComponent) {
 				if (!didWarnAboutUpdateInRender) {
-					console.error(
+					ReactShared.console.error(
 						'Cannot update during an existing state transition (such as ' +
 							'within `render`). Render methods should be a pure ' +
 							'function of props and state.'
@@ -2819,16 +2768,16 @@ function warnAboutRenderPhaseUpdatesInDEV(fiber: Fiber): void {
 export const IsThisRendererActing: { current: boolean } = { current: false };
 
 export function warnIfNotScopedWithMatchingAct(fiber: Fiber): void {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (
 			HostConfig.warnsIfNotActing === true &&
-			IsSomeRendererActing.current === true &&
+			ReactShared.ReactSharedInternals.IsSomeRendererActing.current === true &&
 			IsThisRendererActing.current !== true
 		) {
 			const previousFiber = ReactCurrentFiber.current;
 			const [ok, result] = pcall(() => {
 				setCurrentDebugFiberInDEV(fiber);
-				console.error(
+				ReactShared.console.error(
 					"It looks like you're using the wrong act() around your test interactions.\n" +
 						'Be sure to use the matching version of act() corresponding to your renderer:\n\n' +
 						'-- for react-roblox:\n' +
@@ -2857,14 +2806,14 @@ export function warnIfNotScopedWithMatchingAct(fiber: Fiber): void {
 }
 
 export function warnIfNotCurrentlyActingEffectsInDEV(fiber: Fiber): void {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (
 			HostConfig.warnsIfNotActing === true &&
 			bit32.band(fiber.mode, ReactTypeOfMode.StrictMode) !== ReactTypeOfMode.NoMode &&
-			IsSomeRendererActing.current === false &&
+			ReactShared.ReactSharedInternals.IsSomeRendererActing.current === false &&
 			IsThisRendererActing.current === false
 		) {
-			console.error(
+			ReactShared.console.error(
 				'An update to %s ran an effect, but was not wrapped in act(...).\n\n' +
 					'When testing, code that causes React state updates should be ' +
 					'wrapped into act(...):\n\n' +
@@ -2875,24 +2824,24 @@ export function warnIfNotCurrentlyActingEffectsInDEV(fiber: Fiber): void {
 					"This ensures that you're testing the behavior the user would see " +
 					'in the real client.' +
 					' Learn more at https://reactjs.org/link/wrap-tests-with-act',
-				getComponentName(fiber.type)
+				ReactShared.getComponentName(fiber.type)
 			);
 		}
 	}
 }
 
 export function warnIfNotCurrentlyActingUpdatesInDEV(fiber: Fiber): void {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (
 			HostConfig.warnsIfNotActing === true &&
 			executionContext === NoContext &&
-			IsSomeRendererActing.current === false &&
+			ReactShared.ReactSharedInternals.IsSomeRendererActing.current === false &&
 			IsThisRendererActing.current === false
 		) {
 			const previousFiber = ReactCurrentFiber.current;
 			const [ok] = pcall(() => {
 				setCurrentDebugFiberInDEV(fiber);
-				console.error(
+				ReactShared.console.error(
 					'An update to %s inside a test was not wrapped in act(...).\n\n' +
 						'When testing, code that causes React state updates should be ' +
 						'wrapped into act(...):\n\n' +
@@ -2903,7 +2852,7 @@ export function warnIfNotCurrentlyActingUpdatesInDEV(fiber: Fiber): void {
 						"This ensures that you're testing the behavior the user would see " +
 						'in the client application.' +
 						' Learn more at https://reactjs.org/link/wrap-tests-with-act',
-					getComponentName(fiber.type)
+					ReactShared.getComponentName(fiber.type)
 				);
 			});
 
@@ -2925,23 +2874,23 @@ export function warnIfNotCurrentlyActingUpdatesInDEV(fiber: Fiber): void {
 let didWarnAboutUnmockedScheduler = false;
 
 export function warnIfUnmockedScheduler(fiber: Fiber): void {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (didWarnAboutUnmockedScheduler === false && flushMockScheduler === undefined) {
 			if (
 				bit32.band(fiber.mode, ReactTypeOfMode.BlockingMode) !== 0 ||
 				bit32.band(fiber.mode, ReactTypeOfMode.ConcurrentMode) !== 0
 			) {
 				didWarnAboutUnmockedScheduler = true;
-				console.error(
+				ReactShared.console.error(
 					"In Concurrent or Sync modes, the 'scheduler' module needs to be mocked " +
 						'to guarantee consistent behaviour across tests and client application. ' +
 						'For example, with Jest: \n' +
 						"jest.mock('scheduler', function() return require(Packages.Scheduler).unstable_mock end)\n\n" +
 						'For more info, visit https://reactjs.org/link/mock-scheduler'
 				);
-			} else if (warnAboutUnmockedScheduler === true) {
+			} else if (ReactShared.ReactFeatureFlags.warnAboutUnmockedScheduler === true) {
 				didWarnAboutUnmockedScheduler = true;
-				console.error(
+				ReactShared.console.error(
 					"Starting from React v18, the 'scheduler' module will need to be mocked " +
 						'to guarantee consistent behaviour across tests and client applications. ' +
 						'For example, with Jest: \n' +
@@ -2959,7 +2908,7 @@ function computeThreadID(root: FiberRoot, lane: Lane | Lanes): number {
 }
 
 export function markSpawnedWork(lane: Lane | Lanes): void {
-	if (!enableSchedulerTracing) {
+	if (!ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		return;
 	}
 	if (spawnedWorkDuringRender === undefined) {
@@ -2970,7 +2919,7 @@ export function markSpawnedWork(lane: Lane | Lanes): void {
 }
 
 function scheduleInteractions(root: FiberRoot, lane: Lane | Lanes, interactions: Set<Interaction>): void {
-	if (!enableSchedulerTracing) {
+	if (!ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		return;
 	}
 
@@ -2999,7 +2948,7 @@ function scheduleInteractions(root: FiberRoot, lane: Lane | Lanes, interactions:
 			});
 		}
 
-		const subscriber = __subscriberRef?.current;
+		const subscriber = Scheduler.tracing.__subscriberRef?.current;
 		if (subscriber !== undefined) {
 			const threadID = computeThreadID(root, lane);
 			subscriber.onWorkScheduled(interactions, threadID);
@@ -3011,16 +2960,16 @@ function schedulePendingInteractions(root: FiberRoot, lane: Lane | Lanes): void 
 	// This is called when work is scheduled on a root.
 	// It associates the current interactions with the newly-scheduled expiration.
 	// They will be restored when that expiration is later committed.
-	if (!enableSchedulerTracing) {
+	if (!ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		return;
 	}
 
-	scheduleInteractions(root, lane, __interactionsRef?.current ?? new Set<Interaction>());
+	scheduleInteractions(root, lane, Scheduler.tracing.__interactionsRef?.current ?? new Set<Interaction>());
 }
 
 function startWorkOnPendingInteractions(root: FiberRoot, lanes: Lanes): void {
 	// This is called when new work is started on a root.
-	if (!enableSchedulerTracing) {
+	if (!ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		return;
 	}
 
@@ -3042,13 +2991,13 @@ function startWorkOnPendingInteractions(root: FiberRoot, lanes: Lanes): void {
 	root.memoizedInteractions = interactions;
 
 	if (interactions.size() > 0) {
-		const subscriber = __subscriberRef?.current;
+		const subscriber = Scheduler.tracing.__subscriberRef?.current;
 		if (subscriber !== undefined) {
 			const threadID = computeThreadID(root, lanes);
-			const [ok, error_] = xpcall(subscriber.onWorkStarted, describeError, interactions, threadID);
+			const [ok, error_] = xpcall(subscriber.onWorkStarted, ReactShared.describeError, interactions, threadID);
 			if (!ok) {
 				// If the subscriber throws, rethrow it in a separate task.
-				scheduleCallback(ImmediatePriority, () => {
+				SchedulerWithReactIntegration.scheduleCallback(SchedulerWithReactIntegration.ImmediatePriority, () => {
 					error(error_);
 				});
 			}
@@ -3057,19 +3006,19 @@ function startWorkOnPendingInteractions(root: FiberRoot, lanes: Lanes): void {
 }
 
 function finishPendingInteractions(root: FiberRoot, committedLanes: Lanes): void {
-	if (!enableSchedulerTracing) {
+	if (!ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 		return;
 	}
 
 	const remainingLanesAfterCommit = root.pendingLanes;
 
-	const subscriber = __subscriberRef?.current;
+	const subscriber = Scheduler.tracing.__subscriberRef?.current;
 
 	let ok = true;
 	let error_: unknown;
 	if (subscriber !== undefined && root.memoizedInteractions.size() > 0) {
 		const threadID = computeThreadID(root, committedLanes);
-		[ok, error_] = xpcall(subscriber.onWorkStopped, describeError, root.memoizedInteractions, threadID);
+		[ok, error_] = xpcall(subscriber.onWorkStopped, ReactShared.describeError, root.memoizedInteractions, threadID);
 	}
 
 	// Clear completed interactions from the pending Map.
@@ -3088,12 +3037,12 @@ function finishPendingInteractions(root: FiberRoot, committedLanes: Lanes): void
 				if (subscriber !== undefined && interaction.__count === 0) {
 					const [ok_, error__] = xpcall(
 						subscriber.onInteractionScheduledWorkCompleted,
-						describeError,
+						ReactShared.describeError,
 						interaction
 					);
 					if (!ok_) {
 						// If the subscriber throws, rethrow it in a separate task.
-						scheduleCallback(ImmediatePriority, () => {
+						SchedulerWithReactIntegration.scheduleCallback(SchedulerWithReactIntegration.ImmediatePriority, () => {
 							error(error__);
 						});
 					}
@@ -3104,7 +3053,7 @@ function finishPendingInteractions(root: FiberRoot, committedLanes: Lanes): void
 
 	if (!ok) {
 		// If the subscriber throws, rethrow it in a separate task.
-		scheduleCallback(ImmediatePriority, () => {
+		SchedulerWithReactIntegration.scheduleCallback(SchedulerWithReactIntegration.ImmediatePriority, () => {
 			error(error_);
 		});
 	}
@@ -3122,7 +3071,7 @@ function flushActWork(): boolean {
 	if (flushMockScheduler !== undefined) {
 		const prevIsFlushing = isFlushingAct;
 		isFlushingAct = true;
-		const [ok, result] = xpcall(flushMockScheduler, describeError);
+		const [ok, result] = xpcall(flushMockScheduler, ReactShared.describeError);
 
 		// finally
 		isFlushingAct = prevIsFlushing;
@@ -3143,7 +3092,7 @@ function flushActWork(): boolean {
 				didFlushWork = true;
 			}
 			return didFlushWork;
-		}, describeError);
+		}, ReactShared.describeError);
 
 		// finally
 		isFlushingAct = prevIsFlushing;
@@ -3159,9 +3108,9 @@ function flushActWork(): boolean {
 function flushWorkAndMicroTasks(onDone: (err?: any) => void): void {
 	let ok = false;
 	let result: unknown;
-	[ok, result] = xpcall(flushActWork, describeError);
+	[ok, result] = xpcall(flushActWork, ReactShared.describeError);
 	if (ok) {
-		[ok, result] = xpcall(enqueueTask, describeError, () => {
+		[ok, result] = xpcall(ReactShared.enqueueTask, ReactShared.describeError, () => {
 			if (flushActWork()) {
 				flushWorkAndMicroTasks(onDone);
 			} else {
@@ -3180,33 +3129,33 @@ export function act(callback: () => Thenable<any>): Thenable<any> {
 	// Since there are numerous testing scenarios in which we call `require` on
 	// the Roact library _before_ we bootstrap tests, we expose a global to toggle
 	// this explicitly.
-	if (!(__DEV__ || __ROACT_17_MOCK_SCHEDULER__)) {
+	if (!(ReactGlobals.__DEV__ || ReactGlobals.__ROACT_17_MOCK_SCHEDULER__)) {
 		if (didWarnAboutUsingActInProd === false) {
 			didWarnAboutUsingActInProd = true;
-			console.error('act(...) is not supported in production builds of React, and might not behave as expected.');
+			ReactShared.console.error('act(...) is not supported in production builds of React, and might not behave as expected.');
 		}
 	}
 
 	const previousActingUpdatesScopeDepth = actingUpdatesScopeDepth;
 	actingUpdatesScopeDepth += 1;
 
-	const previousIsSomeRendererActing = IsSomeRendererActing.current;
+	const previousIsSomeRendererActing = ReactShared.ReactSharedInternals.IsSomeRendererActing.current;
 	const previousIsThisRendererActing = IsThisRendererActing.current;
 	const previousIsInsideThisAct = isInsideThisAct;
-	IsSomeRendererActing.current = true;
+	ReactShared.ReactSharedInternals.IsSomeRendererActing.current = true;
 	IsThisRendererActing.current = true;
 	isInsideThisAct = true;
 
 	const onDone = () => {
 		actingUpdatesScopeDepth -= 1;
-		IsSomeRendererActing.current = previousIsSomeRendererActing;
+		ReactShared.ReactSharedInternals.IsSomeRendererActing.current = previousIsSomeRendererActing;
 		IsThisRendererActing.current = previousIsThisRendererActing;
 		isInsideThisAct = previousIsInsideThisAct;
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			if (actingUpdatesScopeDepth > previousActingUpdatesScopeDepth) {
 				// If it's less than previousActingUpdatesScopeDepth, we can assume the
 				// other act() call has already warned.
-				console.error(
+				ReactShared.console.error(
 					'You seem to have overlapping act() calls, this is not supported. ' +
 						'Be sure to await previous act() calls before making a new one. '
 				);
@@ -3214,7 +3163,7 @@ export function act(callback: () => Thenable<any>): Thenable<any> {
 		}
 	};
 
-	const [ok, result] = xpcall(() => batchedUpdates(callback, undefined), describeError);
+	const [ok, result] = xpcall(() => batchedUpdates(callback, undefined), ReactShared.describeError);
 	if (!ok) {
 		onDone();
 		error(result);
@@ -3232,13 +3181,13 @@ export function act(callback: () => Thenable<any>): Thenable<any> {
 		};
 		// Setup a boolean that gets set to true only once this act() call is awaited.
 		let called = false;
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			if (typeOf(Promise) !== 'nil') {
 				Promise.resolve(undefined)
 					.andThen(() => {})
 					.andThen(() => {
 						if (called === false) {
-							console.error(
+							ReactShared.console.error(
 								'You called act(Promise.new(function() --[[ ... ]] end)) without :await() or :expect(). ' +
 									'This could lead to unexpected testing behaviour, interleaving multiple act ' +
 									'calls and mixing their scopes. You should - act(function() Promise.new(function() --[[ ... ]] end):await() end);'
@@ -3282,9 +3231,9 @@ export function act(callback: () => Thenable<any>): Thenable<any> {
 			},
 		} as unknown as Thenable<any>;
 	} else {
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			if (result !== undefined) {
-				console.error(
+				ReactShared.console.error(
 					'The callback passed to act(...) function ' + 'must return nil, or a Promise. You returned %s',
 					tostring(result)
 				);
@@ -3301,7 +3250,7 @@ export function act(callback: () => Thenable<any>): Thenable<any> {
 				flushActWork();
 			}
 			onDone();
-		}, describeError);
+		}, ReactShared.describeError);
 
 		if (!flushOk) {
 			onDone();
@@ -3311,8 +3260,8 @@ export function act(callback: () => Thenable<any>): Thenable<any> {
 		// In the sync case, the returned thenable only warns if awaited.
 		return {
 			andThen: (_self: unknown, resolve: () => void) => {
-				if (__DEV__) {
-					console.error('Do not await the result of calling act(...) with sync logic, it is not a Promise.');
+				if (ReactGlobals.__DEV__) {
+					ReactShared.console.error('Do not await the result of calling act(...) with sync logic, it is not a Promise.');
 				}
 				resolve();
 			},
@@ -3333,7 +3282,7 @@ function detachFiberAfterEffects(fiber: Fiber): void {
 	fiber.stateNode = undefined;
 	fiber.updateQueue = undefined;
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		fiber._debugOwner = undefined;
 	}
 }

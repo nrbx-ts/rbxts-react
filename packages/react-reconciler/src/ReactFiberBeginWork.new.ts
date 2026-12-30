@@ -2,132 +2,28 @@
  * Ported from `react-lua/modules/react-reconciler/src/ReactFiberBeginWork.new.lua`.
  */
 
-import { __COMPAT_WARNINGS__, __DEV__, __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__ } from '@nrbx/react-globals';
+import * as ReactGlobals from '@nrbx/react-globals';
 import { tracing } from '@nrbx/scheduler';
-import {
-	checkPropTypes,
-	console,
-	ConsolePatchingDev,
-	getComponentName,
-	invariant,
-	ReactFeatureFlags,
-	ReactSharedInternals,
-	ReactSymbols,
-	shallowEqual,
-} from '@nrbx/react-shared';
+import * as ReactShared from '@nrbx/react-shared';
 
 import ReactStrictModeWarnings from './ReactStrictModeWarnings.new';
-import {
-	FunctionComponent,
-	ClassComponent,
-	HostRoot,
-	HostComponent,
-	HostText,
-	HostPortal,
-	ForwardRef,
-	Fragment,
-	Mode,
-	ContextProvider,
-	ContextConsumer,
-	Profiler,
-	SuspenseComponent,
-	SuspenseListComponent,
-	MemoComponent,
-	SimpleMemoComponent,
-	LazyComponent,
-	IncompleteClassComponent,
-	OffscreenComponent,
-	LegacyHiddenComponent,
-	IndeterminateComponent,
-} from './ReactWorkTags';
-import {
-	NoFlags,
-	PerformedWork,
-	Placement,
-	Hydrating,
-	ContentReset,
-	DidCapture,
-	Ref,
-	Deletion,
-	ForceUpdateForLegacySuspense,
-	StaticMask,
-} from './ReactFiberFlags';
-import { getCurrentFiberOwnerNameInDevOrNull, setIsRendering } from './ReactCurrentFiber';
-import {
-	resolveFunctionForHotReloading,
-	resolveForwardRefForHotReloading,
-	resolveClassForHotReloading,
-} from './ReactFiberHotReloading.new';
-import { processUpdateQueue, cloneUpdateQueue, initializeUpdateQueue } from './ReactUpdateQueue.new';
-import {
-	NoLane,
-	NoLanes,
-	SyncLane,
-	OffscreenLane,
-	DefaultHydrationLane,
-	SomeRetryLane,
-	NoTimestamp,
-	includesSomeLane,
-	laneToLanes,
-	removeLanes,
-	mergeLanes,
-	getBumpedLaneForHydration,
-} from './ReactFiberLane';
-import { ConcurrentMode, NoMode, ProfileMode, StrictMode, BlockingMode } from './ReactTypeOfMode';
-import { pushHostContext, pushHostContainer } from './ReactFiberHostContext.new';
-import {
-	suspenseStackCursor,
-	pushSuspenseContext,
-	InvisibleParentSuspenseContext,
-	ForceSuspenseFallback,
-	hasSuspenseContext,
-	setDefaultShallowSuspenseContext,
-	addSubtreeSuspenseContext,
-	setShallowSuspenseContext,
-} from './ReactFiberSuspenseContext.new';
+import * as ReactWorkTags from './ReactWorkTags';
+import * as ReactFiberFlags from './ReactFiberFlags';
+import * as ReactCurrentFiber from './ReactCurrentFiber';
+import * as ReactFiberHotReloading from './ReactFiberHotReloading.new';
+import * as ReactUpdateQueue from './ReactUpdateQueue.new';
+import * as ReactFiberLane from './ReactFiberLane';
+import * as ReactTypeOfMode from './ReactTypeOfMode';
+import * as ReactFiberHostContext from './ReactFiberHostContext.new';
+import * as ReactFiberSuspenseContext from './ReactFiberSuspenseContext.new';
 import { findFirstSuspended } from './ReactFiberSuspenseComponent.new';
-import {
-	pushProvider,
-	propagateContextChange,
-	readContext,
-	prepareToReadContext,
-	calculateChangedBits,
-	scheduleWorkOnParentPath,
-} from './ReactFiberNewContext.new';
+import * as ReactFiberNewContext from './ReactFiberNewContext.new';
 import { stopProfilerTimerIfRunning } from './ReactProfilerTimer.new';
-import {
-	getMaskedContext,
-	getUnmaskedContext,
-	hasContextChanged as hasLegacyContextChanged,
-	pushContextProvider as pushLegacyContextProvider,
-	isContextProvider as isLegacyContextProvider,
-	pushTopLevelContextObject,
-	invalidateContextProvider,
-} from './ReactFiberContext.new';
-import {
-	enterHydrationState,
-	reenterHydrationStateFromDehydratedSuspenseInstance,
-	resetHydrationState,
-	tryToClaimNextHydratableInstance,
-	warnIfHydrating,
-} from './ReactFiberHydrationContext.new';
-import {
-	adoptClassInstance,
-	applyDerivedStateFromProps,
-	constructClassInstance,
-	mountClassInstance,
-	resumeMountClassInstance,
-	updateClassInstance,
-} from './ReactFiberClassComponent.new';
+import * as ReactFiberContext from './ReactFiberContext.new';
+import * as ReactFiberHydrationContext from './ReactFiberHydrationContext.new';
+import * as ReactFiberClassComponent from './ReactFiberClassComponent.new';
 import { resolveDefaultProps } from './ReactFiberLazyComponent.new';
-import {
-	resolveLazyComponentTag,
-	createFiberFromTypeAndProps,
-	createFiberFromFragment,
-	createFiberFromOffscreen,
-	createWorkInProgress,
-	isSimpleFunctionComponent,
-} from './ReactFiber.new';
+import * as ReactFiber from './ReactFiber.new';
 import { setWorkInProgressVersion } from './ReactMutableSource.new';
 import { markSkippedUpdateLanes } from './ReactFiberWorkInProgress';
 import HostConfig, { type Props, type SuspenseInstance, type Container } from './ReactFiberHostConfig';
@@ -136,17 +32,9 @@ import ReactChildFiber from './ReactChildFiber.new';
 import ReactFiberWorkLoop from './ReactFiberWorkLoop.new';
 import type { Fiber, Lanes } from './types';
 
-const {
-	debugRenderPhaseSideEffectsForStrictMode,
-	disableLegacyContext,
-	disableModulePatternComponents,
-	enableProfilerTimer,
-	enableSchedulerTracing,
-	enableSuspenseServerRenderer,
-	warnAboutDefaultPropsOnFunctionComponents,
-} = ReactFeatureFlags;
 
-const { REACT_LAZY_TYPE, getIteratorFn: _getIteratorFn } = ReactSymbols;
+
+
 
 // Host-config functions are read lazily (at call time) because the renderer
 // splices its implementation in via `initialize()` long after this module has
@@ -179,8 +67,8 @@ const getExecutionContext = ReactFiberWorkLoop.getExecutionContext;
 const RetryAfterError = ReactFiberWorkLoop.RetryAfterError;
 const NoContext = ReactFiberWorkLoop.NoContext;
 
-const disableLogs = ConsolePatchingDev.disableLogs;
-const reenableLogs = ConsolePatchingDev.reenableLogs;
+const disableLogs = ReactShared.ConsolePatchingDev.disableLogs;
+const reenableLogs = ReactShared.ConsolePatchingDev.reenableLogs;
 
 let Schedule_tracing_wrap: ((callback: (...args: Array<any>) => any) => (...args: Array<any>) => any) | undefined;
 
@@ -199,9 +87,9 @@ function shouldSuspend(fiber: any): boolean {
 
 function getSiblingModule(moduleName: string): unknown {
 	const parent = (script as ModuleScript).Parent;
-	invariant(parent !== undefined, 'Expected module parent to exist.');
+	ReactShared.invariant(parent !== undefined, 'Expected module parent to exist.');
 	const child = parent.FindFirstChild(moduleName);
-	invariant(child?.IsA('ModuleScript') === true, "Expected sibling module '%s' to exist.", moduleName);
+	ReactShared.invariant(child?.IsA('ModuleScript') === true, "Expected sibling module '%s' to exist.", moduleName);
 	return require(child as ModuleScript);
 }
 
@@ -226,13 +114,13 @@ function bailoutHooks(...args: Array<unknown>): any {
 }
 
 function unimplemented(message: string): never {
-	console.log('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-	console.log('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
-	console.log(`UNIMPLEMENTED ERROR: ${tostring(message)}`);
+	ReactShared.console.log('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
+	ReactShared.console.log('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!');
+	ReactShared.console.log(`UNIMPLEMENTED ERROR: ${tostring(message)}`);
 	error(`FIXME (roblox): ${message} is unimplemented`);
 }
 
-const ReactCurrentOwner = ReactSharedInternals.ReactCurrentOwner;
+const ReactCurrentOwner = ReactShared.ReactSharedInternals.ReactCurrentOwner;
 
 let didReceiveUpdate = false;
 
@@ -246,7 +134,7 @@ let didWarnAboutRevealOrder: Record<string, boolean> = {};
 let didWarnAboutTailOptions: Record<string, boolean> = {};
 let didWarnAboutDefaultPropsOnFunctionComponent: Record<string, boolean> = {};
 
-if (__DEV__) {
+if (ReactGlobals.__DEV__) {
 	didWarnAboutBadClass = {};
 	didWarnAboutModulePatternComponent = {};
 	didWarnAboutContextTypeOnFunctionComponent = {};
@@ -304,7 +192,7 @@ function updateForwardRef(
 	// hasn't yet mounted. This happens after the first render suspends.
 	// We'll need to figure out if this is fine or can cause issues.
 
-	if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+	if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 		if (
 			typeOf(Component) !== 'function' &&
 			(workInProgress.type as unknown) !== (workInProgress.elementType as unknown)
@@ -314,12 +202,12 @@ function updateForwardRef(
 			const innerPropTypes = Component.propTypes as Record<string, defined>;
 			const validateProps = Component.validateProps as unknown;
 			if (innerPropTypes || validateProps) {
-				checkPropTypes(
+				ReactShared.checkPropTypes(
 					innerPropTypes,
 					validateProps as any,
 					nextProps, // Resolved props
 					'prop',
-					getComponentName(Component)
+					ReactShared.getComponentName(Component)
 				);
 			}
 		}
@@ -330,12 +218,12 @@ function updateForwardRef(
 
 	// The rest is a fork of updateFunctionComponent
 	let nextChildren: any;
-	prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
-	if (__DEV__) {
+	ReactFiberNewContext.prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
+	if (ReactGlobals.__DEV__) {
 		ReactCurrentOwner.current = workInProgress;
-		setIsRendering(true);
+		ReactCurrentFiber.setIsRendering(true);
 		nextChildren = renderWithHooks(current, workInProgress, render, nextProps, ref, renderLanes);
-		if (debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & StrictMode) {
+		if (ReactShared.ReactFeatureFlags.debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & ReactTypeOfMode.StrictMode) {
 			disableLogs();
 			try {
 				nextChildren = renderWithHooks(current, workInProgress, render, nextProps, ref, renderLanes);
@@ -343,7 +231,7 @@ function updateForwardRef(
 				reenableLogs();
 			}
 		}
-		setIsRendering(false);
+		ReactCurrentFiber.setIsRendering(false);
 	} else {
 		nextChildren = renderWithHooks(current, workInProgress, render, nextProps, ref, renderLanes);
 	}
@@ -354,7 +242,7 @@ function updateForwardRef(
 	}
 
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
 	reconcileChildren(current, workInProgress, nextChildren, renderLanes);
 	return workInProgress.child;
 }
@@ -370,21 +258,21 @@ function updateMemoComponent(
 	if (current === undefined) {
 		const type_ = Component.type as Record<string, unknown>;
 		if (
-			isSimpleFunctionComponent(type_) &&
+			ReactFiber.isSimpleFunctionComponent(type_) &&
 			Component.compare === undefined &&
 			// SimpleMemoComponent codepath doesn't resolve outer props either.
 			Component.defaultProps === undefined
 		) {
 			let resolvedType = type_;
-			if (__DEV__) {
-				resolvedType = resolveFunctionForHotReloading(type_);
+			if (ReactGlobals.__DEV__) {
+				resolvedType = ReactFiberHotReloading.resolveFunctionForHotReloading(type_);
 			}
 			// If this is a plain function component without default props,
 			// and with only the default shallow comparison, we upgrade it
 			// to a SimpleMemoComponent to allow fast path updates.
-			workInProgress.tag = SimpleMemoComponent;
+			workInProgress.tag = ReactWorkTags.SimpleMemoComponent;
 			workInProgress.type = resolvedType;
-			if (__DEV__) {
+			if (ReactGlobals.__DEV__) {
 				validateFunctionComponentInDev(workInProgress, type_);
 			}
 			return updateSimpleMemoComponent(
@@ -396,22 +284,22 @@ function updateMemoComponent(
 				renderLanes
 			);
 		}
-		if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+		if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 			const innerPropTypes = type_.propTypes as Record<string, defined>;
 			const validateProps = type_.validateProps as unknown;
 			if (innerPropTypes || validateProps) {
 				// Inner memo component props aren't currently validated in createElement.
 				// We could move it there, but we'd still need this for lazy code path.
-				checkPropTypes(
+				ReactShared.checkPropTypes(
 					innerPropTypes,
 					validateProps as any,
 					nextProps, // Resolved props
 					'prop',
-					getComponentName(type_)
+					ReactShared.getComponentName(type_)
 				);
 			}
 		}
-		const child = createFiberFromTypeAndProps(
+		const child = ReactFiber.createFiberFromTypeAndProps(
 			Component.type,
 			undefined,
 			nextProps,
@@ -424,37 +312,37 @@ function updateMemoComponent(
 		workInProgress.child = child;
 		return child;
 	}
-	if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+	if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 		const type_ = Component.type as Record<string, unknown>;
 		const innerPropTypes = type_.propTypes as Record<string, defined>;
 		const validateProps = type_.validateProps as unknown;
 		if (innerPropTypes || validateProps) {
 			// Inner memo component props aren't currently validated in createElement.
 			// We could move it there, but we'd still need this for lazy code path.
-			checkPropTypes(
+			ReactShared.checkPropTypes(
 				innerPropTypes,
 				validateProps as any,
 				nextProps, // Resolved props
 				'prop',
-				getComponentName(type_)
+				ReactShared.getComponentName(type_)
 			);
 		}
 	}
 	const currentChild = current.child as Fiber; // This is always exactly one child
-	if (!includesSomeLane(updateLanes, renderLanes)) {
+	if (!ReactFiberLane.includesSomeLane(updateLanes, renderLanes)) {
 		// This will be the props with resolved defaultProps,
 		// unlike current.memoizedProps which will be the unresolved ones.
 		const prevProps = currentChild.memoizedProps;
 		// Default to shallow comparison
 		let compare = Component.compare as (a: any, b: any) => boolean;
-		compare = compare !== undefined ? compare : shallowEqual;
+		compare = compare !== undefined ? compare : ReactShared.shallowEqual;
 		if (compare(prevProps, nextProps) && (current.ref as unknown) === (workInProgress.ref as unknown)) {
 			return bailoutOnAlreadyFinishedWork(current, workInProgress, renderLanes);
 		}
 	}
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
-	const newChild = createWorkInProgress(currentChild, nextProps);
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
+	const newChild = ReactFiber.createWorkInProgress(currentChild, nextProps);
 	newChild.ref = workInProgress.ref;
 	newChild.return_ = workInProgress;
 	workInProgress.child = newChild;
@@ -473,12 +361,12 @@ function updateSimpleMemoComponent(
 	// hasn't yet mounted. This happens when the inner render suspends.
 	// We'll need to figure out if this is fine or can cause issues.
 
-	if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+	if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 		if ((workInProgress.type as unknown) !== (workInProgress.elementType as unknown)) {
 			// Lazy component props can't be validated in createElement
 			// because they're only guaranteed to be resolved here.
 			let outerMemoType = workInProgress.elementType as Record<string, unknown>;
-			if (outerMemoType.$$typeof === REACT_LAZY_TYPE) {
+			if (outerMemoType.$$typeof === ReactShared.ReactSymbols.REACT_LAZY_TYPE) {
 				// We warn when you define propTypes on lazy()
 				// so let's just skip over it to find memo() outer wrapper.
 				// Inner props for memo are validated later.
@@ -494,12 +382,12 @@ function updateSimpleMemoComponent(
 				const outerPropTypes = outerMemoType?.propTypes;
 				const validateProps = outerMemoType?.validateProps;
 				if (outerPropTypes || validateProps) {
-					checkPropTypes(
+					ReactShared.checkPropTypes(
 						outerPropTypes as Record<string, defined>,
 						validateProps as any,
 						nextProps, // Resolved (SimpleMemoComponent has no defaultProps)
 						'prop',
-						getComponentName(outerMemoType)
+						ReactShared.getComponentName(outerMemoType)
 					);
 				}
 			}
@@ -508,13 +396,13 @@ function updateSimpleMemoComponent(
 	if (current !== undefined) {
 		const prevProps = current.memoizedProps;
 		if (
-			shallowEqual(prevProps, nextProps) &&
+			ReactShared.shallowEqual(prevProps, nextProps) &&
 			(current.ref as unknown) === (workInProgress.ref as unknown) &&
 			// Prevent bailout if the implementation changed due to hot reload.
-			(__DEV__ ? (workInProgress.type as unknown) === (current.type as unknown) : true)
+			(ReactGlobals.__DEV__ ? (workInProgress.type as unknown) === (current.type as unknown) : true)
 		) {
 			didReceiveUpdate = false;
-			if (!includesSomeLane(renderLanes, updateLanes)) {
+			if (!ReactFiberLane.includesSomeLane(renderLanes, updateLanes)) {
 				// The pending lanes were cleared at the beginning of beginWork. We're
 				// about to bail out, but there might be other lanes that weren't
 				// included in the current render. Usually, the priority level of the
@@ -530,7 +418,7 @@ function updateSimpleMemoComponent(
 				// this is no longer necessary.
 				workInProgress.lanes = current.lanes;
 				return bailoutOnAlreadyFinishedWork(current, workInProgress, renderLanes);
-			} else if ((current.flags & ForceUpdateForLegacySuspense) !== NoFlags) {
+			} else if ((current.flags & ReactFiberFlags.ForceUpdateForLegacySuspense) !== ReactFiberFlags.NoFlags) {
 				// This is a special case that only exists for legacy mode.
 				// See https://github.com/facebook/react/pull/19216.
 				didReceiveUpdate = true;
@@ -548,28 +436,28 @@ function updateOffscreenComponent(current: Fiber | undefined, workInProgress: Fi
 		current !== undefined ? (current.memoizedState as Record<string, unknown> | undefined) : undefined;
 
 	if (nextProps.mode === 'hidden' || nextProps.mode === 'unstable-defer-without-hiding') {
-		if ((workInProgress.mode & ConcurrentMode) === NoMode) {
+		if ((workInProgress.mode & ReactTypeOfMode.ConcurrentMode) === ReactTypeOfMode.NoMode) {
 			// In legacy sync mode, don't defer the subtree. Render it now.
 			// TODO: Figure out what we should do in Blocking mode.
 			const nextState = {
-				baseLanes: NoLanes,
+				baseLanes: ReactFiberLane.NoLanes,
 			};
 			workInProgress.memoizedState = nextState;
 			pushRenderLanes(workInProgress, renderLanes);
-		} else if (!includesSomeLane(renderLanes, OffscreenLane)) {
+		} else if (!ReactFiberLane.includesSomeLane(renderLanes, ReactFiberLane.OffscreenLane)) {
 			let nextBaseLanes: Lanes;
 			if (prevState !== undefined) {
 				const prevBaseLanes = prevState.baseLanes as Lanes;
-				nextBaseLanes = mergeLanes(prevBaseLanes, renderLanes);
+				nextBaseLanes = ReactFiberLane.mergeLanes(prevBaseLanes, renderLanes);
 			} else {
 				nextBaseLanes = renderLanes;
 			}
 
 			// Schedule this fiber to re-render at offscreen priority. Then bailout.
-			if (enableSchedulerTracing) {
-				markSpawnedWork(OffscreenLane);
+			if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
+				markSpawnedWork(ReactFiberLane.OffscreenLane);
 			}
-			workInProgress.lanes = workInProgress.childLanes = laneToLanes(OffscreenLane);
+			workInProgress.lanes = workInProgress.childLanes = ReactFiberLane.laneToLanes(ReactFiberLane.OffscreenLane);
 			const nextState = {
 				baseLanes: nextBaseLanes,
 			};
@@ -581,7 +469,7 @@ function updateOffscreenComponent(current: Fiber | undefined, workInProgress: Fi
 		} else {
 			// Rendering at offscreen, so we can clear the base lanes.
 			const nextState = {
-				baseLanes: NoLanes,
+				baseLanes: ReactFiberLane.NoLanes,
 			};
 			workInProgress.memoizedState = nextState;
 			// Push the lanes that were skipped when we bailed out.
@@ -591,7 +479,7 @@ function updateOffscreenComponent(current: Fiber | undefined, workInProgress: Fi
 	} else {
 		let subtreeRenderLanes: Lanes;
 		if (prevState !== undefined) {
-			subtreeRenderLanes = mergeLanes(prevState.baseLanes as Lanes, renderLanes);
+			subtreeRenderLanes = ReactFiberLane.mergeLanes(prevState.baseLanes as Lanes, renderLanes);
 			// Since we're not hidden anymore, reset the state
 			workInProgress.memoizedState = undefined;
 		} else {
@@ -625,7 +513,7 @@ function updateMode(current: Fiber | undefined, workInProgress: Fiber, renderLan
 }
 
 function updateProfiler(current: Fiber | undefined, workInProgress: Fiber, renderLanes: Lanes) {
-	if (enableProfilerTimer) {
+	if (ReactShared.ReactFeatureFlags.enableProfilerTimer) {
 		// Reset effect durations for the next eventual effect phase.
 		// These are reset during render to allow the DevTools commit hook a chance to read them,
 		const stateNode = workInProgress.stateNode;
@@ -645,7 +533,7 @@ function markRef(current: Fiber | undefined, workInProgress: Fiber) {
 		(current !== undefined && (current.ref as unknown) !== (ref as unknown))
 	) {
 		// Schedule a Ref effect
-		workInProgress.flags |= Ref;
+		workInProgress.flags |= ReactFiberFlags.Ref;
 	}
 }
 
@@ -656,37 +544,37 @@ function updateFunctionComponent(
 	nextProps: Record<string, unknown>,
 	renderLanes: Lanes
 ) {
-	if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+	if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 		if ((workInProgress.type as unknown) !== (workInProgress.elementType as unknown)) {
 			// Lazy component props can't be validated in createElement
 			// because they're only guaranteed to be resolved here.
 			const innerPropTypes = Component.propTypes as Record<string, defined>;
 			const validateProps = Component.validateProps as unknown;
 			if (innerPropTypes || validateProps) {
-				checkPropTypes(
+				ReactShared.checkPropTypes(
 					innerPropTypes,
 					validateProps as any,
 					nextProps, // Resolved props
 					'prop',
-					getComponentName(Component)
+					ReactShared.getComponentName(Component)
 				);
 			}
 		}
 	}
 
 	let context: object = {};
-	if (!disableLegacyContext) {
-		const unmaskedContext = getUnmaskedContext(workInProgress, Component, true);
-		context = getMaskedContext(workInProgress, unmaskedContext);
+	if (!ReactShared.ReactFeatureFlags.disableLegacyContext) {
+		const unmaskedContext = ReactFiberContext.getUnmaskedContext(workInProgress, Component, true);
+		context = ReactFiberContext.getMaskedContext(workInProgress, unmaskedContext);
 	}
 
 	let nextChildren: any;
-	prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
-	if (__DEV__) {
+	ReactFiberNewContext.prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
+	if (ReactGlobals.__DEV__) {
 		ReactCurrentOwner.current = workInProgress;
-		setIsRendering(true);
+		ReactCurrentFiber.setIsRendering(true);
 		nextChildren = renderWithHooks(current, workInProgress, Component, nextProps, context, renderLanes);
-		if (debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & StrictMode) {
+		if (ReactShared.ReactFeatureFlags.debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & ReactTypeOfMode.StrictMode) {
 			disableLogs();
 			try {
 				nextChildren = renderWithHooks(current, workInProgress, Component, nextProps, context, renderLanes);
@@ -694,7 +582,7 @@ function updateFunctionComponent(
 				reenableLogs();
 			}
 		}
-		setIsRendering(false);
+		ReactCurrentFiber.setIsRendering(false);
 	} else {
 		nextChildren = renderWithHooks(current, workInProgress, Component, nextProps, context, renderLanes);
 	}
@@ -705,7 +593,7 @@ function updateFunctionComponent(
 	}
 
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
 	reconcileChildren(current, workInProgress, nextChildren, renderLanes);
 	return workInProgress.child;
 }
@@ -726,12 +614,12 @@ function _updateBlock(
 
 	// The rest is a fork of updateFunctionComponent
 	let nextChildren: any;
-	prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
-	if (__DEV__) {
+	ReactFiberNewContext.prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
+	if (ReactGlobals.__DEV__) {
 		ReactCurrentOwner.current = workInProgress;
-		setIsRendering(true);
+		ReactCurrentFiber.setIsRendering(true);
 		nextChildren = renderWithHooks(current, workInProgress, render, nextProps, data, renderLanes);
-		if (debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & StrictMode) {
+		if (ReactShared.ReactFeatureFlags.debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & ReactTypeOfMode.StrictMode) {
 			disableLogs();
 			try {
 				nextChildren = renderWithHooks(current, workInProgress, render, nextProps, data, renderLanes);
@@ -739,7 +627,7 @@ function _updateBlock(
 				reenableLogs();
 			}
 		}
-		setIsRendering(false);
+		ReactCurrentFiber.setIsRendering(false);
 	} else {
 		nextChildren = renderWithHooks(current, workInProgress, render, nextProps, data, renderLanes);
 	}
@@ -750,7 +638,7 @@ function _updateBlock(
 	}
 
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
 	reconcileChildren(current, workInProgress, nextChildren, renderLanes);
 	return workInProgress.child;
 }
@@ -762,19 +650,19 @@ function updateClassComponent(
 	nextProps: Record<string, unknown>,
 	renderLanes: Lanes
 ) {
-	if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+	if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 		if ((workInProgress.type as unknown) !== (workInProgress.elementType as unknown)) {
 			// Lazy component props can't be validated in createElement
 			// because they're only guaranteed to be resolved here.
 			const innerPropTypes = Component.propTypes as Record<string, defined>;
 			const validateProps = Component.validateProps as unknown;
 			if (innerPropTypes || validateProps) {
-				checkPropTypes(
+				ReactShared.checkPropTypes(
 					innerPropTypes,
 					validateProps as any,
 					nextProps, // Resolved props
 					'prop',
-					getComponentName(Component)
+					ReactShared.getComponentName(Component)
 				);
 			}
 		}
@@ -784,13 +672,13 @@ function updateClassComponent(
 	// During mounting we don't know the child context yet as the instance doesn't exist.
 	// We will invalidate the child context in finishClassComponent() right after rendering.
 	let hasContext: boolean;
-	if (isLegacyContextProvider(Component)) {
+	if (ReactFiberContext.isContextProvider(Component)) {
 		hasContext = true;
-		pushLegacyContextProvider(workInProgress);
+		ReactFiberContext.pushContextProvider(workInProgress);
 	} else {
 		hasContext = false;
 	}
-	prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
+	ReactFiberNewContext.prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
 
 	const instance = workInProgress.stateNode as Record<string, unknown> | undefined;
 	let shouldUpdate: boolean;
@@ -803,17 +691,17 @@ function updateClassComponent(
 			current.alternate = undefined;
 			workInProgress.alternate = undefined;
 			// Since this is conceptually a new fiber, schedule a Placement effect
-			workInProgress.flags |= Placement;
+			workInProgress.flags |= ReactFiberFlags.Placement;
 		}
 		// In the initial pass we might need to construct the instance.
-		constructClassInstance(workInProgress, Component, nextProps);
-		mountClassInstance(workInProgress, Component, nextProps, renderLanes);
+		ReactFiberClassComponent.constructClassInstance(workInProgress, Component, nextProps);
+		ReactFiberClassComponent.mountClassInstance(workInProgress, Component, nextProps, renderLanes);
 		shouldUpdate = true;
 	} else if (current === undefined) {
 		// In a resume, we'll already have an instance we can reuse.
-		shouldUpdate = resumeMountClassInstance(workInProgress, Component, nextProps, renderLanes);
+		shouldUpdate = ReactFiberClassComponent.resumeMountClassInstance(workInProgress, Component, nextProps, renderLanes);
 	} else {
-		shouldUpdate = updateClassInstance(current, workInProgress, Component, nextProps, renderLanes);
+		shouldUpdate = ReactFiberClassComponent.updateClassInstance(current, workInProgress, Component, nextProps, renderLanes);
 	}
 	const nextUnitOfWork = finishClassComponent(
 		current,
@@ -823,14 +711,14 @@ function updateClassComponent(
 		hasContext,
 		renderLanes
 	);
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		const inst = workInProgress.stateNode as Record<string, unknown>;
 		if (shouldUpdate && inst.props !== nextProps) {
 			if (!didWarnAboutReassigningProps) {
-				console.error(
+				ReactShared.console.error(
 					'It looks like %s is reassigning its own `this.props` while rendering. ' +
 						'This is not supported and can lead to confusing bugs.',
-					getComponentName(workInProgress.type) || 'a component'
+					ReactShared.getComponentName(workInProgress.type) || 'a component'
 				);
 			}
 			didWarnAboutReassigningProps = true;
@@ -850,12 +738,12 @@ function finishClassComponent(
 	// Refs should update even if shouldComponentUpdate returns false
 	markRef(current, workInProgress);
 
-	const didCaptureError = (workInProgress.flags & DidCapture) !== NoFlags;
+	const didCaptureError = (workInProgress.flags & ReactFiberFlags.DidCapture) !== ReactFiberFlags.NoFlags;
 
 	if (!shouldUpdate && !didCaptureError) {
 		// Context providers should defer to sCU for rendering
 		if (hasContext) {
-			invalidateContextProvider(workInProgress, Component, false);
+			ReactFiberContext.invalidateContextProvider(workInProgress, Component, false);
 		}
 
 		return bailoutOnAlreadyFinishedWork(current, workInProgress, renderLanes);
@@ -874,14 +762,14 @@ function finishClassComponent(
 		// TODO: Warn in a future release.
 		nextChildren = undefined;
 
-		if (enableProfilerTimer) {
+		if (ReactShared.ReactFeatureFlags.enableProfilerTimer) {
 			stopProfilerTimerIfRunning(workInProgress);
 		}
 	} else {
-		if (__DEV__) {
-			setIsRendering(true);
+		if (ReactGlobals.__DEV__) {
+			ReactCurrentFiber.setIsRendering(true);
 			nextChildren = (instance.render as (this: unknown) => unknown)();
-			if (debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & StrictMode) {
+			if (ReactShared.ReactFeatureFlags.debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & ReactTypeOfMode.StrictMode) {
 				disableLogs();
 				try {
 					(instance.render as (this: unknown) => unknown)();
@@ -889,14 +777,14 @@ function finishClassComponent(
 					reenableLogs();
 				}
 			}
-			setIsRendering(false);
+			ReactCurrentFiber.setIsRendering(false);
 		} else {
 			nextChildren = (instance.render as (this: unknown) => unknown)();
 		}
 	}
 
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
 	if (current !== undefined && didCaptureError) {
 		// If we're recovering from an error, reconcile without reusing any of
 		// the existing children. Conceptually, the normal children and the children
@@ -913,7 +801,7 @@ function finishClassComponent(
 
 	// The context might have changed so we need to recalculate it.
 	if (hasContext) {
-		invalidateContextProvider(workInProgress, Component, true);
+		ReactFiberContext.invalidateContextProvider(workInProgress, Component, true);
 	}
 
 	return workInProgress.child;
@@ -922,18 +810,18 @@ function finishClassComponent(
 function pushHostRootContext(workInProgress: Fiber) {
 	const root = workInProgress.stateNode as Record<string, unknown>;
 	if (root.pendingContext) {
-		pushTopLevelContextObject(workInProgress, root.pendingContext, root.pendingContext !== root.context);
+		ReactFiberContext.pushTopLevelContextObject(workInProgress, root.pendingContext, root.pendingContext !== root.context);
 	} else if (root.context) {
 		// Should always be set
-		pushTopLevelContextObject(workInProgress, root.context, false);
+		ReactFiberContext.pushTopLevelContextObject(workInProgress, root.context, false);
 	}
-	pushHostContainer(workInProgress, root.containerInfo as Container);
+	ReactFiberHostContext.pushHostContainer(workInProgress, root.containerInfo as Container);
 }
 
 function updateHostRoot(current: Fiber | undefined, workInProgress: Fiber, renderLanes: Lanes) {
 	pushHostRootContext(workInProgress);
 	const updateQueue = workInProgress.updateQueue as Record<string, unknown> | undefined;
-	invariant(
+	ReactShared.invariant(
 		current !== undefined && updateQueue !== undefined,
 		'If the root does not have an updateQueue, we should have already ' +
 			'bailed out. This error is likely caused by a bug in React. Please ' +
@@ -942,18 +830,18 @@ function updateHostRoot(current: Fiber | undefined, workInProgress: Fiber, rende
 	const nextProps = workInProgress.pendingProps as Record<string, unknown>;
 	const prevState = workInProgress.memoizedState as Record<string, unknown> | undefined;
 	const prevChildren = prevState !== undefined ? prevState.element : undefined;
-	cloneUpdateQueue(current, workInProgress);
-	processUpdateQueue(workInProgress, nextProps, undefined, renderLanes);
+	ReactUpdateQueue.cloneUpdateQueue(current, workInProgress);
+	ReactUpdateQueue.processUpdateQueue(workInProgress, nextProps, undefined, renderLanes);
 	const nextState = workInProgress.memoizedState as Record<string, unknown>;
 	// Caution: React DevTools currently depends on this property
 	// being called "element".
 	const nextChildren = nextState.element;
 	if (nextChildren === prevChildren) {
-		resetHydrationState();
+		ReactFiberHydrationContext.resetHydrationState();
 		return bailoutOnAlreadyFinishedWork(current, workInProgress, renderLanes);
 	}
 	const root = workInProgress.stateNode as Record<string, unknown>;
-	if (root.hydrate && enterHydrationState(workInProgress)) {
+	if (root.hydrate && ReactFiberHydrationContext.enterHydrationState(workInProgress)) {
 		// If we don't have any current children this might be the first pass.
 		// We always try to hydrate. If this isn't a hydration pass there won't
 		// be any children to hydrate which is effectively the same thing as
@@ -981,23 +869,23 @@ function updateHostRoot(current: Fiber | undefined, workInProgress: Fiber, rende
 			// Conceptually this is similar to Placement in that a new subtree is
 			// inserted into the React tree here. It just happens to not need DOM
 			// mutations because it already exists.
-			node.flags = (node.flags & ~Placement) | Hydrating;
+			node.flags = (node.flags & ~ReactFiberFlags.Placement) | ReactFiberFlags.Hydrating;
 			node = node.sibling;
 		}
 	} else {
 		// Otherwise reset hydration state in case we aborted and resumed another
 		// root.
 		reconcileChildren(current, workInProgress, nextChildren, renderLanes);
-		resetHydrationState();
+		ReactFiberHydrationContext.resetHydrationState();
 	}
 	return workInProgress.child;
 }
 
 function updateHostComponent(current: Fiber | undefined, workInProgress: Fiber, renderLanes: Lanes) {
-	pushHostContext(workInProgress);
+	ReactFiberHostContext.pushHostContext(workInProgress);
 
 	if (current === undefined) {
-		tryToClaimNextHydratableInstance(workInProgress);
+		ReactFiberHydrationContext.tryToClaimNextHydratableInstance(workInProgress);
 	}
 
 	const type_ = workInProgress.type as string;
@@ -1016,11 +904,11 @@ function updateHostComponent(current: Fiber | undefined, workInProgress: Fiber, 
 	} else if ((prevProps as unknown) !== undefined && shouldSetTextContent(type_, prevProps)) {
 		// If we're switching from a direct text child to a normal child, or to
 		// empty, we need to schedule the text content to be reset.
-		workInProgress.flags |= ContentReset;
+		workInProgress.flags |= ReactFiberFlags.ContentReset;
 	}
 
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
 
 	markRef(current, workInProgress);
 	reconcileChildren(current, workInProgress, nextChildren, renderLanes);
@@ -1029,7 +917,7 @@ function updateHostComponent(current: Fiber | undefined, workInProgress: Fiber, 
 
 function updateHostText(current: Fiber | undefined, workInProgress: Fiber) {
 	if (current === undefined) {
-		tryToClaimNextHydratableInstance(workInProgress);
+		ReactFiberHydrationContext.tryToClaimNextHydratableInstance(workInProgress);
 	}
 	// Nothing to do here. This is terminal. We'll do the completion step
 	// immediately after.
@@ -1051,7 +939,7 @@ function mountLazyComponent(
 		_current.alternate = undefined;
 		workInProgress.alternate = undefined;
 		// Since this is conceptually a new fiber, schedule a Placement effect
-		workInProgress.flags |= Placement;
+		workInProgress.flags |= ReactFiberFlags.Placement;
 	}
 
 	const props = workInProgress.pendingProps;
@@ -1061,48 +949,48 @@ function mountLazyComponent(
 	let Component = init(payload) as Record<string, unknown>;
 	// Store the unwrapped component in the type.
 	workInProgress.type = Component;
-	workInProgress.tag = resolveLazyComponentTag(Component);
+	workInProgress.tag = ReactFiber.resolveLazyComponentTag(Component);
 	const resolvedTag = workInProgress.tag;
 	const resolvedProps = resolveDefaultProps(Component, props);
 	let child: Fiber | undefined;
 	switch (resolvedTag) {
-		case FunctionComponent: {
-			if (__DEV__) {
+		case ReactWorkTags.FunctionComponent: {
+			if (ReactGlobals.__DEV__) {
 				validateFunctionComponentInDev(workInProgress, Component);
-				Component = resolveFunctionForHotReloading(Component);
+				Component = ReactFiberHotReloading.resolveFunctionForHotReloading(Component);
 				workInProgress.type = Component;
 			}
 			child = updateFunctionComponent(undefined, workInProgress, Component, resolvedProps, renderLanes);
 			return child;
 		}
-		case ClassComponent: {
-			if (__DEV__) {
-				Component = resolveClassForHotReloading(Component);
+		case ReactWorkTags.ClassComponent: {
+			if (ReactGlobals.__DEV__) {
+				Component = ReactFiberHotReloading.resolveClassForHotReloading(Component);
 				workInProgress.type = Component;
 			}
 			child = updateClassComponent(undefined, workInProgress, Component, resolvedProps, renderLanes);
 			return child;
 		}
-		case ForwardRef: {
-			if (__DEV__) {
-				Component = resolveForwardRefForHotReloading(Component);
+		case ReactWorkTags.ForwardRef: {
+			if (ReactGlobals.__DEV__) {
+				Component = ReactFiberHotReloading.resolveForwardRefForHotReloading(Component);
 				workInProgress.type = Component;
 			}
 			child = updateForwardRef(undefined, workInProgress, Component, resolvedProps, renderLanes);
 			return child;
 		}
-		case MemoComponent: {
-			if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+		case ReactWorkTags.MemoComponent: {
+			if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 				if ((workInProgress.type as unknown) !== (workInProgress.elementType as unknown)) {
 					const outerPropTypes = Component.propTypes as Record<string, defined>;
 					const validateProps = Component.validateProps as unknown;
 					if (outerPropTypes || validateProps) {
-						checkPropTypes(
+						ReactShared.checkPropTypes(
 							outerPropTypes as Record<string, defined>,
 							validateProps as any,
 							resolvedProps, // Resolved for outer only
 							'prop',
-							getComponentName(Component)
+							ReactShared.getComponentName(Component)
 						);
 					}
 				}
@@ -1122,15 +1010,15 @@ function mountLazyComponent(
 		// }
 	}
 	let hint = '';
-	if (__DEV__) {
-		if (Component !== undefined && typeOf(Component) === 'table' && Component.$$typeof === REACT_LAZY_TYPE) {
+	if (ReactGlobals.__DEV__) {
+		if (Component !== undefined && typeOf(Component) === 'table' && Component.$$typeof === ReactShared.ReactSymbols.REACT_LAZY_TYPE) {
 			hint = ' Did you wrap a component in React.lazy() more than once?';
 		}
 	}
 	// This message intentionally doesn't mention ForwardRef or MemoComponent
 	// because the fact that it's a separate type of work is an
 	// implementation detail.
-	invariant(
+	ReactShared.invariant(
 		false,
 		'Element type is invalid. Received a promise that resolves to: %s. ' +
 			'Lazy element type must resolve to a class or function.%s',
@@ -1154,11 +1042,11 @@ function mountIncompleteClassComponent(
 		_current.alternate = undefined;
 		workInProgress.alternate = undefined;
 		// Since this is conceptually a new fiber, schedule a Placement effect
-		workInProgress.flags |= Placement;
+		workInProgress.flags |= ReactFiberFlags.Placement;
 	}
 
 	// Promote the fiber to a class and try rendering again.
-	workInProgress.tag = ClassComponent;
+	workInProgress.tag = ReactWorkTags.ClassComponent;
 
 	// The rest of this function is a fork of `updateClassComponent`
 
@@ -1166,16 +1054,16 @@ function mountIncompleteClassComponent(
 	// During mounting we don't know the child context yet as the instance doesn't exist.
 	// We will invalidate the child context in finishClassComponent() right after rendering.
 	let hasContext: boolean;
-	if (isLegacyContextProvider(Component)) {
+	if (ReactFiberContext.isContextProvider(Component)) {
 		hasContext = true;
-		pushLegacyContextProvider(workInProgress);
+		ReactFiberContext.pushContextProvider(workInProgress);
 	} else {
 		hasContext = false;
 	}
-	prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
+	ReactFiberNewContext.prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
 
-	constructClassInstance(workInProgress, Component, nextProps);
-	mountClassInstance(workInProgress, Component, nextProps, renderLanes);
+	ReactFiberClassComponent.constructClassInstance(workInProgress, Component, nextProps);
+	ReactFiberClassComponent.mountClassInstance(workInProgress, Component, nextProps, renderLanes);
 
 	return finishClassComponent(undefined, workInProgress, Component, true, hasContext, renderLanes);
 }
@@ -1194,25 +1082,25 @@ function mountIndeterminateComponent(
 		_current.alternate = undefined;
 		workInProgress.alternate = undefined;
 		// Since this is conceptually a new fiber, schedule a Placement effect
-		workInProgress.flags |= Placement;
+		workInProgress.flags |= ReactFiberFlags.Placement;
 	}
 
 	const props = workInProgress.pendingProps;
 	let context: object = {};
-	if (!disableLegacyContext) {
-		const unmaskedContext = getUnmaskedContext(workInProgress, Component, false);
-		context = getMaskedContext(workInProgress, unmaskedContext);
+	if (!ReactShared.ReactFeatureFlags.disableLegacyContext) {
+		const unmaskedContext = ReactFiberContext.getUnmaskedContext(workInProgress, Component, false);
+		context = ReactFiberContext.getMaskedContext(workInProgress, unmaskedContext);
 	}
 
-	prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
+	ReactFiberNewContext.prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
 	let value: Record<string, unknown>;
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (typeOf(Component) === 'table' && typeOf(Component.render) === 'function') {
-			const componentName = getComponentName(Component) || 'Unknown';
+			const componentName = ReactShared.getComponentName(Component) || 'Unknown';
 
 			if (!didWarnAboutBadClass[componentName]) {
-				console.error(
+				ReactShared.console.error(
 					"The <%s /> component appears to have a render method, but doesn't extend React.Component. " +
 						'This is likely to cause errors. Change %s to extend React.Component instead.',
 					componentName,
@@ -1222,21 +1110,21 @@ function mountIndeterminateComponent(
 			}
 		}
 
-		if (workInProgress.mode & StrictMode) {
+		if (workInProgress.mode & ReactTypeOfMode.StrictMode) {
 			ReactStrictModeWarnings.recordLegacyContextWarning(workInProgress, undefined);
 		}
 
-		setIsRendering(true);
+		ReactCurrentFiber.setIsRendering(true);
 		ReactCurrentOwner.current = workInProgress;
 		value = renderWithHooks(undefined, workInProgress, Component, props, context, renderLanes);
-		setIsRendering(false);
+		ReactCurrentFiber.setIsRendering(false);
 	} else {
 		value = renderWithHooks(undefined, workInProgress, Component, props, context, renderLanes);
 	}
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		// Support for module components is deprecated and is removed behind a flag.
 		// Whether or not it would crash later, we want to show a good message in DEV first.
 		if (
@@ -1245,9 +1133,9 @@ function mountIndeterminateComponent(
 			typeOf(value.render) === 'function' &&
 			value.$$typeof === undefined
 		) {
-			const componentName = getComponentName(Component) || 'Unknown';
+			const componentName = ReactShared.getComponentName(Component) || 'Unknown';
 			if (!didWarnAboutModulePatternComponent[componentName]) {
-				console.error(
+				ReactShared.console.error(
 					'The <%s /> component appears to be a function component that returns a class instance. ' +
 						'Change %s to a class that extends React.Component instead. ',
 					componentName,
@@ -1261,16 +1149,16 @@ function mountIndeterminateComponent(
 	if (
 		// Run these checks in production only if the flag is off.
 		// Eventually we'll delete this branch altogether.
-		!disableModulePatternComponents &&
+		!ReactShared.ReactFeatureFlags.disableModulePatternComponents &&
 		typeOf(value) === 'table' &&
 		value !== undefined &&
 		typeOf(value.render) === 'function' &&
 		value.$$typeof === undefined
 	) {
-		if (__DEV__) {
-			const componentName = getComponentName(Component) || 'Unknown';
+		if (ReactGlobals.__DEV__) {
+			const componentName = ReactShared.getComponentName(Component) || 'Unknown';
 			if (!didWarnAboutModulePatternComponent[componentName]) {
-				console.error(
+				ReactShared.console.error(
 					'The <%s /> component appears to be a function component that returns a class instance. ' +
 						'Change %s to a class that extends React.Component instead. ',
 					componentName,
@@ -1281,7 +1169,7 @@ function mountIndeterminateComponent(
 		}
 
 		// Proceed under the assumption that this is a class instance
-		workInProgress.tag = ClassComponent;
+		workInProgress.tag = ReactWorkTags.ClassComponent;
 
 		// Throw out any hooks that were used.
 		workInProgress.memoizedState = undefined;
@@ -1291,39 +1179,39 @@ function mountIndeterminateComponent(
 		// During mounting we don't know the child context yet as the instance doesn't exist.
 		// We will invalidate the child context in finishClassComponent() right after rendering.
 		let hasContext = false;
-		if (isLegacyContextProvider(Component)) {
+		if (ReactFiberContext.isContextProvider(Component)) {
 			hasContext = true;
-			pushLegacyContextProvider(workInProgress);
+			ReactFiberContext.pushContextProvider(workInProgress);
 		} else {
 			hasContext = false;
 		}
 
 		workInProgress.memoizedState = value.state !== undefined && value.state !== undefined ? value.state : undefined;
 
-		initializeUpdateQueue(workInProgress);
+		ReactUpdateQueue.initializeUpdateQueue(workInProgress);
 
 		const getDerivedStateFromProps =
 			typeOf(Component) !== 'function' ? Component.getDerivedStateFromProps : undefined;
 		if (typeOf(getDerivedStateFromProps) === 'function') {
-			applyDerivedStateFromProps(workInProgress, Component as any, getDerivedStateFromProps as any, props);
+			ReactFiberClassComponent.applyDerivedStateFromProps(workInProgress, Component as any, getDerivedStateFromProps as any, props);
 		}
 
-		adoptClassInstance(workInProgress, value);
-		mountClassInstance(workInProgress, Component, props, renderLanes);
+		ReactFiberClassComponent.adoptClassInstance(workInProgress, value);
+		ReactFiberClassComponent.mountClassInstance(workInProgress, Component, props, renderLanes);
 		return finishClassComponent(undefined, workInProgress, Component, true, hasContext, renderLanes);
 	} else {
 		// Proceed under the assumption that this is a function component
-		workInProgress.tag = FunctionComponent;
-		if (__DEV__) {
-			if (disableLegacyContext && Component.contextTypes) {
-				console.error(
+		workInProgress.tag = ReactWorkTags.FunctionComponent;
+		if (ReactGlobals.__DEV__) {
+			if (ReactShared.ReactFeatureFlags.disableLegacyContext && Component.contextTypes) {
+				ReactShared.console.error(
 					'%s uses the legacy contextTypes API which is no longer supported. ' +
 						'Use React.createContext() with React.useContext() instead.',
-					getComponentName(Component) || 'Unknown'
+					ReactShared.getComponentName(Component) || 'Unknown'
 				);
 			}
 
-			if (debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & StrictMode) {
+			if (ReactShared.ReactFeatureFlags.debugRenderPhaseSideEffectsForStrictMode && workInProgress.mode & ReactTypeOfMode.StrictMode) {
 				disableLogs();
 				try {
 					value = renderWithHooks(undefined, workInProgress, Component, props, context, renderLanes);
@@ -1333,7 +1221,7 @@ function mountIndeterminateComponent(
 			}
 		}
 		reconcileChildren(undefined, workInProgress, value, renderLanes);
-		if (__DEV__) {
+		if (ReactGlobals.__DEV__) {
 			validateFunctionComponentInDev(workInProgress, Component);
 		}
 		return workInProgress.child;
@@ -1341,10 +1229,10 @@ function mountIndeterminateComponent(
 }
 
 function validateFunctionComponentInDev(workInProgress: Fiber, Component: Record<string, unknown>) {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if ((workInProgress.ref as unknown) !== undefined) {
 			let info = '';
-			const ownerName = getCurrentFiberOwnerNameInDevOrNull();
+			const ownerName = ReactCurrentFiber.getCurrentFiberOwnerNameInDevOrNull();
 			if (ownerName) {
 				info += `\n\nCheck the render method of \`${ownerName}\`.`;
 			}
@@ -1356,7 +1244,7 @@ function validateFunctionComponentInDev(workInProgress: Fiber, Component: Record
 			}
 			if (!didWarnAboutFunctionRefs[warningKey]) {
 				didWarnAboutFunctionRefs[warningKey] = true;
-				console.error(
+				ReactShared.console.error(
 					'Function components cannot be given refs. ' +
 						'Attempts to access this ref will fail. ' +
 						'Did you mean to use React.forwardRef()?%s',
@@ -1366,14 +1254,14 @@ function validateFunctionComponentInDev(workInProgress: Fiber, Component: Record
 		}
 
 		if (
-			warnAboutDefaultPropsOnFunctionComponents &&
+			ReactShared.ReactFeatureFlags.warnAboutDefaultPropsOnFunctionComponents &&
 			typeOf(Component) !== 'function' &&
 			Component.defaultProps !== undefined
 		) {
-			const componentName = getComponentName(Component) || 'Unknown';
+			const componentName = ReactShared.getComponentName(Component) || 'Unknown';
 
 			if (!didWarnAboutDefaultPropsOnFunctionComponent[componentName]) {
-				console.error(
+				ReactShared.console.error(
 					'%s: Support for defaultProps will be removed from function components ' +
 						'in a future major release.',
 					componentName
@@ -1383,10 +1271,10 @@ function validateFunctionComponentInDev(workInProgress: Fiber, Component: Record
 		}
 
 		if (typeOf(Component) !== 'function' && typeOf(Component.getDerivedStateFromProps) === 'function') {
-			const componentName = getComponentName(Component) || 'Unknown';
+			const componentName = ReactShared.getComponentName(Component) || 'Unknown';
 
 			if (!didWarnAboutGetDerivedStateOnFunctionComponent[componentName]) {
-				console.error('%s: Function components do not support getDerivedStateFromProps.', componentName);
+				ReactShared.console.error('%s: Function components do not support getDerivedStateFromProps.', componentName);
 				didWarnAboutGetDerivedStateOnFunctionComponent[componentName] = true;
 			}
 		}
@@ -1396,10 +1284,10 @@ function validateFunctionComponentInDev(workInProgress: Fiber, Component: Record
 			typeOf(Component.contextType) === 'table' &&
 			Component.contextType !== undefined
 		) {
-			const componentName = getComponentName(Component) || 'Unknown';
+			const componentName = ReactShared.getComponentName(Component) || 'Unknown';
 
 			if (!didWarnAboutContextTypeOnFunctionComponent[componentName]) {
-				console.error('%s: Function components do not support contextType.', componentName);
+				ReactShared.console.error('%s: Function components do not support contextType.', componentName);
 				didWarnAboutContextTypeOnFunctionComponent[componentName] = true;
 			}
 		}
@@ -1408,7 +1296,7 @@ function validateFunctionComponentInDev(workInProgress: Fiber, Component: Record
 
 const SUSPENDED_MARKER = {
 	dehydrated: undefined,
-	retryLane: NoLane,
+	retryLane: ReactFiberLane.NoLane,
 };
 
 function mountSuspenseOffscreenState(renderLanes: Lanes) {
@@ -1419,7 +1307,7 @@ function mountSuspenseOffscreenState(renderLanes: Lanes) {
 
 function updateSuspenseOffscreenState(prevOffscreenState: Record<string, unknown>, renderLanes: Lanes) {
 	return {
-		baseLanes: mergeLanes(prevOffscreenState.baseLanes as Lanes, renderLanes),
+		baseLanes: ReactFiberLane.mergeLanes(prevOffscreenState.baseLanes as Lanes, renderLanes),
 	};
 }
 
@@ -1445,34 +1333,34 @@ function shouldRemainOnFallback(
 	}
 
 	// Not currently showing content. Consult the Suspense context.
-	return hasSuspenseContext(suspenseContext, ForceSuspenseFallback);
+	return ReactFiberSuspenseContext.hasSuspenseContext(suspenseContext, ReactFiberSuspenseContext.ForceSuspenseFallback);
 }
 
 function getRemainingWorkInPrimaryTree(current: Fiber, renderLanes: Lanes) {
 	// TODO: Should not remove render lanes that were pinged during this render
-	return removeLanes(current.childLanes, renderLanes);
+	return ReactFiberLane.removeLanes(current.childLanes, renderLanes);
 }
 
 function updateSuspenseComponent(current: Fiber | undefined, workInProgress: Fiber, renderLanes: Lanes) {
 	const nextProps = workInProgress.pendingProps as Record<string, unknown>;
 
 	// This is used by DevTools to force a boundary to suspend.
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (shouldSuspend(workInProgress)) {
-			workInProgress.flags |= DidCapture;
+			workInProgress.flags |= ReactFiberFlags.DidCapture;
 		}
 	}
 
-	let suspenseContext = suspenseStackCursor.current;
+	let suspenseContext = ReactFiberSuspenseContext.suspenseStackCursor.current;
 
 	let showFallback = false;
-	const didSuspend = (workInProgress.flags & DidCapture) !== NoFlags;
+	const didSuspend = (workInProgress.flags & ReactFiberFlags.DidCapture) !== ReactFiberFlags.NoFlags;
 
 	if (didSuspend || shouldRemainOnFallback(suspenseContext, current, workInProgress, renderLanes)) {
 		// Something in this boundary's subtree already suspended. Switch to
 		// rendering the fallback children.
 		showFallback = true;
-		workInProgress.flags &= ~DidCapture;
+		workInProgress.flags &= ~ReactFiberFlags.DidCapture;
 	} else {
 		// Attempting the main content
 		if (current === undefined || (current.memoizedState as unknown) !== undefined) {
@@ -1482,14 +1370,14 @@ function updateSuspenseComponent(current: Fiber | undefined, workInProgress: Fib
 			// Boundaries without fallbacks or should be avoided are not considered since
 			// they cannot handle preferred fallback states.
 			if (nextProps.fallback !== undefined && nextProps.unstable_avoidThisFallback !== true) {
-				suspenseContext = addSubtreeSuspenseContext(suspenseContext, InvisibleParentSuspenseContext);
+				suspenseContext = ReactFiberSuspenseContext.addSubtreeSuspenseContext(suspenseContext, ReactFiberSuspenseContext.InvisibleParentSuspenseContext);
 			}
 		}
 	}
 
-	suspenseContext = setDefaultShallowSuspenseContext(suspenseContext);
+	suspenseContext = ReactFiberSuspenseContext.setDefaultShallowSuspenseContext(suspenseContext);
 
-	pushSuspenseContext(workInProgress, suspenseContext);
+	ReactFiberSuspenseContext.pushSuspenseContext(workInProgress, suspenseContext);
 
 	// OK, the next part is confusing. We're about to reconcile the Suspense
 	// boundary's children. This involves some custom reconcilation logic. Two
@@ -1518,9 +1406,9 @@ function updateSuspenseComponent(current: Fiber | undefined, workInProgress: Fib
 		// If we're currently hydrating, try to hydrate this boundary.
 		// But only if this has a fallback.
 		if (nextProps.fallback !== undefined) {
-			tryToClaimNextHydratableInstance(workInProgress);
+			ReactFiberHydrationContext.tryToClaimNextHydratableInstance(workInProgress);
 			// This could've been a dehydrated suspense component.
-			if (enableSuspenseServerRenderer) {
+			if (ReactShared.ReactFeatureFlags.enableSuspenseServerRenderer) {
 				const suspenseState = workInProgress.memoizedState as Record<string, unknown> | undefined;
 				if (suspenseState !== undefined) {
 					const dehydrated = suspenseState.dehydrated as SuspenseInstance;
@@ -1566,9 +1454,9 @@ function updateSuspenseComponent(current: Fiber | undefined, workInProgress: Fib
 			// Conceptually, this is really the same as pinging. We can use any
 			// RetryLane even if it's the one currently rendering since we're leaving
 			// it behind on this node.
-			workInProgress.lanes = SomeRetryLane;
-			if (enableSchedulerTracing) {
-				markSpawnedWork(SomeRetryLane);
+			workInProgress.lanes = ReactFiberLane.SomeRetryLane;
+			if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
+				markSpawnedWork(ReactFiberLane.SomeRetryLane);
 			}
 			return fallbackFragment;
 		} else {
@@ -1584,7 +1472,7 @@ function updateSuspenseComponent(current: Fiber | undefined, workInProgress: Fib
 			// The current tree is already showing a fallback
 
 			// Special path for hydration
-			if (enableSuspenseServerRenderer) {
+			if (ReactShared.ReactFeatureFlags.enableSuspenseServerRenderer) {
 				const dehydrated = prevState.dehydrated as SuspenseInstance;
 				if (dehydrated !== undefined) {
 					if (!didSuspend) {
@@ -1601,7 +1489,7 @@ function updateSuspenseComponent(current: Fiber | undefined, workInProgress: Fib
 						workInProgress.child = current.child;
 						// The dehydrated completion pass expects this flag to be there
 						// but the normal suspense pass doesn't.
-						workInProgress.flags |= DidCapture;
+						workInProgress.flags |= ReactFiberFlags.DidCapture;
 						return undefined;
 					} else {
 						// Suspended but we should no longer be in dehydrated mode.
@@ -1704,7 +1592,7 @@ function mountSuspensePrimaryChildren(workInProgress: Fiber, primaryChildren: an
 		mode: 'visible',
 		children: primaryChildren,
 	};
-	const primaryChildFragment = createFiberFromOffscreen(primaryChildProps, mode, renderLanes, undefined);
+	const primaryChildFragment = ReactFiber.createFiberFromOffscreen(primaryChildProps, mode, renderLanes, undefined);
 	primaryChildFragment.return_ = workInProgress;
 	workInProgress.child = primaryChildFragment;
 	return primaryChildFragment;
@@ -1726,14 +1614,14 @@ function mountSuspenseFallbackChildren(
 
 	let primaryChildFragment: Fiber;
 	let fallbackChildFragment: Fiber;
-	if ((mode & BlockingMode) === NoMode && progressedPrimaryFragment !== undefined) {
+	if ((mode & ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode && progressedPrimaryFragment !== undefined) {
 		// In legacy mode, we commit the primary tree as if it successfully
 		// completed, even though it's in an inconsistent state.
 		primaryChildFragment = progressedPrimaryFragment;
-		primaryChildFragment.childLanes = NoLanes;
+		primaryChildFragment.childLanes = ReactFiberLane.NoLanes;
 		primaryChildFragment.pendingProps = primaryChildProps;
 
-		if (enableProfilerTimer && workInProgress.mode & ProfileMode) {
+		if (ReactShared.ReactFeatureFlags.enableProfilerTimer && workInProgress.mode & ReactTypeOfMode.ProfileMode) {
 			// Reset the durations from the first pass so they aren't included in the
 			// final amounts. This seems counterintuitive, since we're intentionally
 			// not measuring part of the render phase, but this makes it match what we
@@ -1744,10 +1632,10 @@ function mountSuspenseFallbackChildren(
 			primaryChildFragment.treeBaseDuration = 0;
 		}
 
-		fallbackChildFragment = createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
+		fallbackChildFragment = ReactFiber.createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
 	} else {
-		primaryChildFragment = createFiberFromOffscreen(primaryChildProps, mode, NoLanes, undefined);
-		fallbackChildFragment = createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
+		primaryChildFragment = ReactFiber.createFiberFromOffscreen(primaryChildProps, mode, ReactFiberLane.NoLanes, undefined);
+		fallbackChildFragment = ReactFiber.createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
 	}
 
 	primaryChildFragment.return_ = workInProgress;
@@ -1760,7 +1648,7 @@ function mountSuspenseFallbackChildren(
 function createWorkInProgressOffscreenFiber(current: Fiber, offscreenProps: any) {
 	// The props argument to `createWorkInProgress` is `any` typed, so we use this
 	// wrapper function to constrain it.
-	return createWorkInProgress(current, offscreenProps);
+	return ReactFiber.createWorkInProgress(current, offscreenProps);
 }
 
 function updateSuspensePrimaryChildren(
@@ -1776,7 +1664,7 @@ function updateSuspensePrimaryChildren(
 		mode: 'visible',
 		children: primaryChildren,
 	});
-	if ((workInProgress.mode & BlockingMode) === NoMode) {
+	if ((workInProgress.mode & ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode) {
 		primaryChildFragment.lanes = renderLanes;
 	}
 	primaryChildFragment.return_ = workInProgress;
@@ -1787,7 +1675,7 @@ function updateSuspensePrimaryChildren(
 		if (deletions === undefined) {
 			workInProgress.deletions = [currentFallbackChildFragment];
 			// TODO (effects) Rename this to better reflect its new usage (e.g. ChildDeletions)
-			workInProgress.flags |= Deletion;
+			workInProgress.flags |= ReactFiberFlags.Deletion;
 		} else {
 			deletions.push(currentFallbackChildFragment);
 		}
@@ -1817,7 +1705,7 @@ function updateSuspenseFallbackChildren(
 	if (
 		// In legacy mode, we commit the primary tree as if it successfully
 		// completed, even though it's in an inconsistent state.
-		(mode & BlockingMode) === NoMode &&
+		(mode & ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode &&
 		// Make sure we're on the second pass, i.e. the primary child fragment was
 		// already cloned. In legacy mode, the only case where this isn't true is
 		// when DevTools forces us to display a fallback; we skip the first render
@@ -1828,10 +1716,10 @@ function updateSuspenseFallbackChildren(
 	) {
 		const progressedPrimaryFragment = workInProgress.child as Fiber;
 		primaryChildFragment = progressedPrimaryFragment;
-		primaryChildFragment.childLanes = NoLanes;
+		primaryChildFragment.childLanes = ReactFiberLane.NoLanes;
 		primaryChildFragment.pendingProps = primaryChildProps;
 
-		if (enableProfilerTimer && workInProgress.mode & ProfileMode) {
+		if (ReactShared.ReactFeatureFlags.enableProfilerTimer && workInProgress.mode & ReactTypeOfMode.ProfileMode) {
 			// Reset the durations from the first pass so they aren't included in the
 			// final amounts. This seems counterintuitive, since we're intentionally
 			// not measuring part of the render phase, but this makes it match what we
@@ -1852,16 +1740,16 @@ function updateSuspenseFallbackChildren(
 		// Since we're reusing a current tree, we need to reuse the flags, too.
 		// (We don't do this in legacy mode, because in legacy mode we don't re-use
 		// the current tree; see previous branch.)
-		primaryChildFragment.subtreeFlags = currentPrimaryChildFragment.subtreeFlags & StaticMask;
+		primaryChildFragment.subtreeFlags = currentPrimaryChildFragment.subtreeFlags & ReactFiberFlags.StaticMask;
 	}
 	let fallbackChildFragment: Fiber;
 	if (currentFallbackChildFragment !== undefined) {
-		fallbackChildFragment = createWorkInProgress(currentFallbackChildFragment, fallbackChildren);
+		fallbackChildFragment = ReactFiber.createWorkInProgress(currentFallbackChildFragment, fallbackChildren);
 	} else {
-		fallbackChildFragment = createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
+		fallbackChildFragment = ReactFiber.createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
 		// Needs a placement effect because the parent (the Suspense boundary) already
 		// mounted but this is a new fiber.
-		fallbackChildFragment.flags |= Placement;
+		fallbackChildFragment.flags |= ReactFiberFlags.Placement;
 	}
 
 	fallbackChildFragment.return_ = workInProgress;
@@ -1882,7 +1770,7 @@ function retrySuspenseComponentWithoutHydrating(current: Fiber | undefined, work
 	const primaryChildFragment = mountSuspensePrimaryChildren(workInProgress, primaryChildren, renderLanes);
 	// Needs a placement effect because the parent (the Suspense boundary) already
 	// mounted but this is a new fiber.
-	primaryChildFragment.flags |= Placement;
+	primaryChildFragment.flags |= ReactFiberFlags.Placement;
 	workInProgress.memoizedState = undefined;
 
 	return primaryChildFragment;
@@ -1896,18 +1784,18 @@ function mountSuspenseFallbackAfterRetryWithoutHydrating(
 	renderLanes: Lanes
 ) {
 	const mode = workInProgress.mode;
-	const primaryChildFragment = createFiberFromOffscreen(primaryChildren, mode, NoLanes, undefined);
-	const fallbackChildFragment = createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
+	const primaryChildFragment = ReactFiber.createFiberFromOffscreen(primaryChildren, mode, ReactFiberLane.NoLanes, undefined);
+	const fallbackChildFragment = ReactFiber.createFiberFromFragment(fallbackChildren, mode, renderLanes, undefined);
 	// Needs a placement effect because the parent (the Suspense
 	// boundary) already mounted but this is a new fiber.
-	fallbackChildFragment.flags |= Placement;
+	fallbackChildFragment.flags |= ReactFiberFlags.Placement;
 
 	primaryChildFragment.return_ = workInProgress;
 	fallbackChildFragment.return_ = workInProgress;
 	primaryChildFragment.sibling = fallbackChildFragment;
 	workInProgress.child = primaryChildFragment;
 
-	if ((workInProgress.mode & BlockingMode) !== NoMode) {
+	if ((workInProgress.mode & ReactTypeOfMode.BlockingMode) !== ReactTypeOfMode.NoMode) {
 		// We will have dropped the effect list which contains the
 		// deletion. We need to reconcile to delete the current child.
 		reconcileChildFibers(workInProgress, current!.child, undefined, renderLanes);
@@ -1923,9 +1811,9 @@ function mountDehydratedSuspenseComponent(
 ) {
 	// During the first pass, we'll bail out and not drill into the children.
 	// Instead, we'll leave the content in place and try to hydrate it later.
-	if ((workInProgress.mode & BlockingMode) === NoMode) {
-		if (__DEV__) {
-			console.error(
+	if ((workInProgress.mode & ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode) {
+		if (ReactGlobals.__DEV__) {
+			ReactShared.console.error(
 				'Cannot hydrate Suspense in legacy mode. Switch from ' +
 					'ReactDOM.hydrate(element, container) to ' +
 					'ReactDOM.createBlockingRoot(container, { hydrate: true })' +
@@ -1933,7 +1821,7 @@ function mountDehydratedSuspenseComponent(
 					'the server rendered components.'
 			);
 		}
-		workInProgress.lanes = laneToLanes(SyncLane);
+		workInProgress.lanes = ReactFiberLane.laneToLanes(ReactFiberLane.SyncLane);
 	} else if (isSuspenseInstanceFallback(suspenseInstance)) {
 		// This is a client-only boundary. Since we won't get any content from the server
 		// for this, we need to schedule that at a higher priority based on when it would
@@ -1947,16 +1835,16 @@ function mountDehydratedSuspenseComponent(
 		// time. This will mean that Suspense timeouts are slightly shifted to later than
 		// they should be.
 		// Schedule a normal pri update to render this content.
-		if (enableSchedulerTracing) {
-			markSpawnedWork(DefaultHydrationLane);
+		if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
+			markSpawnedWork(ReactFiberLane.DefaultHydrationLane);
 		}
-		workInProgress.lanes = laneToLanes(DefaultHydrationLane);
+		workInProgress.lanes = ReactFiberLane.laneToLanes(ReactFiberLane.DefaultHydrationLane);
 	} else {
 		// We'll continue hydrating the rest at offscreen priority since we'll already
 		// be showing the right content coming from the server, it is no rush.
-		workInProgress.lanes = laneToLanes(OffscreenLane);
-		if (enableSchedulerTracing) {
-			markSpawnedWork(OffscreenLane);
+		workInProgress.lanes = ReactFiberLane.laneToLanes(ReactFiberLane.OffscreenLane);
+		if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
+			markSpawnedWork(ReactFiberLane.OffscreenLane);
 		}
 	}
 	return undefined;
@@ -1971,13 +1859,13 @@ function updateDehydratedSuspenseComponent(
 ) {
 	// We should never be hydrating at this point because it is the first pass,
 	// but after we've already committed once.
-	warnIfHydrating();
+	ReactFiberHydrationContext.warnIfHydrating();
 
 	if ((getExecutionContext() & RetryAfterError) !== NoContext) {
 		return retrySuspenseComponentWithoutHydrating(current, workInProgress, renderLanes);
 	}
 
-	if ((workInProgress.mode & BlockingMode) === NoMode) {
+	if ((workInProgress.mode & ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode) {
 		return retrySuspenseComponentWithoutHydrating(current, workInProgress, renderLanes);
 	}
 
@@ -1989,20 +1877,20 @@ function updateDehydratedSuspenseComponent(
 	}
 	// We use lanes to indicate that a child might depend on context, so if
 	// any context has changed, we need to treat is as if the input might have changed.
-	const hasContextChanged = includesSomeLane(renderLanes, current!.childLanes);
+	const hasContextChanged = ReactFiberLane.includesSomeLane(renderLanes, current!.childLanes);
 	if (didReceiveUpdate || hasContextChanged) {
 		// This boundary has changed since the first render. This means that we are now unable to
 		// hydrate it. We might still be able to hydrate it using a higher priority lane.
 		const root = getWorkInProgressRoot();
 		if (root !== undefined) {
-			const attemptHydrationAtLane = getBumpedLaneForHydration(root, renderLanes);
-			if (attemptHydrationAtLane !== NoLane && attemptHydrationAtLane !== (suspenseState.retryLane as Lanes)) {
+			const attemptHydrationAtLane = ReactFiberLane.getBumpedLaneForHydration(root, renderLanes);
+			if (attemptHydrationAtLane !== ReactFiberLane.NoLane && attemptHydrationAtLane !== (suspenseState.retryLane as Lanes)) {
 				// Intentionally mutating since this render will get interrupted. This
 				// is one of the very rare times where we mutate the current tree
 				// during the render phase.
 				suspenseState.retryLane = attemptHydrationAtLane;
 				// TODO: Ideally this would inherit the event time of the current render
-				const eventTime = NoTimestamp;
+				const eventTime = ReactFiberLane.NoTimestamp;
 				scheduleUpdateOnFiber(current!, attemptHydrationAtLane, eventTime);
 			} else {
 				// We have already tried to ping at a higher priority than we're rendering with
@@ -2031,12 +1919,12 @@ function updateDehydratedSuspenseComponent(
 		// on the client than if we just leave it alone. If the server times out or errors
 		// these should update this boundary to the permanent Fallback state instead.
 		// Mark it as having captured (i.e. suspended).
-		workInProgress.flags |= DidCapture;
+		workInProgress.flags |= ReactFiberFlags.DidCapture;
 		// Leave the child in place. I.e. the dehydrated fragment.
 		workInProgress.child = current!.child;
 		// Register a callback to retry this boundary once the server has sent the result.
 		let retry = () => retryDehydratedSuspenseBoundary(current!);
-		if (enableSchedulerTracing) {
+		if (ReactShared.ReactFeatureFlags.enableSchedulerTracing) {
 			if (Schedule_tracing_wrap === undefined) {
 				Schedule_tracing_wrap = tracing.unstable_wrap as any;
 			}
@@ -2048,7 +1936,7 @@ function updateDehydratedSuspenseComponent(
 		return undefined;
 	} else {
 		// This is the first attempt.
-		reenterHydrationStateFromDehydratedSuspenseInstance(workInProgress, suspenseInstance);
+		ReactFiberHydrationContext.reenterHydrationStateFromDehydratedSuspenseInstance(workInProgress, suspenseInstance);
 		const nextProps = workInProgress.pendingProps as Record<string, unknown>;
 		const primaryChildren = nextProps.children;
 		const primaryChildFragment = mountSuspensePrimaryChildren(workInProgress, primaryChildren, renderLanes);
@@ -2058,18 +1946,18 @@ function updateDehydratedSuspenseComponent(
 		// Conceptually this is similar to Placement in that a new subtree is
 		// inserted into the React tree here. It just happens to not need DOM
 		// mutations because it already exists.
-		primaryChildFragment.flags |= Hydrating;
+		primaryChildFragment.flags |= ReactFiberFlags.Hydrating;
 		return primaryChildFragment;
 	}
 }
 
 function scheduleWorkOnFiber(fiber: Fiber, renderLanes: Lanes) {
-	fiber.lanes = mergeLanes(fiber.lanes, renderLanes);
+	fiber.lanes = ReactFiberLane.mergeLanes(fiber.lanes, renderLanes);
 	const alternate = fiber.alternate;
 	if (alternate !== undefined) {
-		alternate.lanes = mergeLanes(alternate.lanes, renderLanes);
+		alternate.lanes = ReactFiberLane.mergeLanes(alternate.lanes, renderLanes);
 	}
-	scheduleWorkOnParentPath(fiber.return_, renderLanes);
+	ReactFiberNewContext.scheduleWorkOnParentPath(fiber.return_, renderLanes);
 }
 
 function propagateSuspenseContextChange(workInProgress: Fiber, firstChild: Fiber | undefined, renderLanes: Lanes) {
@@ -2078,12 +1966,12 @@ function propagateSuspenseContextChange(workInProgress: Fiber, firstChild: Fiber
 	// to unblock.
 	let node = firstChild;
 	while (node !== undefined) {
-		if (node.tag === SuspenseComponent) {
+		if (node.tag === ReactWorkTags.SuspenseComponent) {
 			const state = node.memoizedState as Record<string, unknown> | undefined;
 			if (state !== undefined) {
 				scheduleWorkOnFiber(node, renderLanes);
 			}
-		} else if (node.tag === SuspenseListComponent) {
+		} else if (node.tag === ReactWorkTags.SuspenseListComponent) {
 			// If the tail is hidden there might not be an Suspense boundaries
 			// to schedule work on. In this case we have to schedule it on the
 			// list itself.
@@ -2131,7 +2019,7 @@ function findLastContentRow(firstChild: Fiber | undefined) {
 }
 
 function validateRevealOrder(revealOrder: string) {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (
 			revealOrder !== undefined &&
 			revealOrder !== 'forwards' &&
@@ -2145,7 +2033,7 @@ function validateRevealOrder(revealOrder: string) {
 					case 'together':
 					case 'forwards':
 					case 'backwards': {
-						console.error(
+						ReactShared.console.error(
 							'"%s" is not a valid value for revealOrder on <SuspenseList />. ' +
 								'Use lowercase "%s" instead.',
 							revealOrder,
@@ -2155,7 +2043,7 @@ function validateRevealOrder(revealOrder: string) {
 					}
 					case 'forward':
 					case 'backward': {
-						console.error(
+						ReactShared.console.error(
 							'"%s" is not a valid value for revealOrder on <SuspenseList />. ' +
 								'React uses the -s suffix in the spelling. Use "%ss" instead.',
 							revealOrder,
@@ -2164,7 +2052,7 @@ function validateRevealOrder(revealOrder: string) {
 						break;
 					}
 					default:
-						console.error(
+						ReactShared.console.error(
 							'"%s" is not a supported revealOrder on <SuspenseList />. ' +
 								'Did you mean "together", "forwards" or "backwards"?',
 							revealOrder
@@ -2172,7 +2060,7 @@ function validateRevealOrder(revealOrder: string) {
 						break;
 				}
 			} else {
-				console.error(
+				ReactShared.console.error(
 					'%s is not a supported value for revealOrder on <SuspenseList />. ' +
 						'Did you mean "together", "forwards" or "backwards"?',
 					revealOrder
@@ -2183,18 +2071,18 @@ function validateRevealOrder(revealOrder: string) {
 }
 
 function validateTailOptions(tailMode: string, revealOrder: string) {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (tailMode !== undefined && !didWarnAboutTailOptions[tailMode]) {
 			if (tailMode !== 'collapsed' && tailMode !== 'hidden') {
 				didWarnAboutTailOptions[tailMode] = true;
-				console.error(
+				ReactShared.console.error(
 					'"%s" is not a supported value for tail on <SuspenseList />. ' +
 						'Did you mean "collapsed" or "hidden"?',
 					tailMode
 				);
 			} else if (revealOrder !== 'forwards' && revealOrder !== 'backwards') {
 				didWarnAboutTailOptions[tailMode] = true;
-				console.error(
+				ReactShared.console.error(
 					'<SuspenseList tail="%s" /> is only valid if revealOrder is ' +
 						'"forwards" or "backwards". ' +
 						'Did you mean to specify revealOrder="forwards"?',
@@ -2206,12 +2094,12 @@ function validateTailOptions(tailMode: string, revealOrder: string) {
 }
 
 function validateSuspenseListNestedChild(childSlot: any, index: number) {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		const isArray = typeOf(childSlot) === 'table';
-		const isIterable = !isArray && typeOf(_getIteratorFn(childSlot)) === 'function';
+		const isIterable = !isArray && typeOf(ReactShared.ReactSymbols.getIteratorFn(childSlot)) === 'function';
 		if (isArray || isIterable) {
 			const type_ = isArray ? 'array' : 'iterable';
-			console.error(
+			ReactShared.console.error(
 				'A nested %s was passed to row #%s in <SuspenseList />. Wrap it in ' +
 					'an additional SuspenseList to configure its revealOrder: ' +
 					'<SuspenseList revealOrder=...> ... ' +
@@ -2228,7 +2116,7 @@ function validateSuspenseListNestedChild(childSlot: any, index: number) {
 }
 
 function validateSuspenseListChildren(children: any, revealOrder: string) {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (
 			(revealOrder === 'forwards' || revealOrder === 'backwards') &&
 			(children as unknown) !== undefined &&
@@ -2243,7 +2131,7 @@ function validateSuspenseListChildren(children: any, revealOrder: string) {
 					}
 				}
 			} else {
-				const iteratorFn = _getIteratorFn(children);
+				const iteratorFn = ReactShared.ReactSymbols.getIteratorFn(children);
 				if (typeOf(iteratorFn) === 'function') {
 					const childrenIterator = (
 						iteratorFn as (...args: Array<unknown>) => {
@@ -2261,7 +2149,7 @@ function validateSuspenseListChildren(children: any, revealOrder: string) {
 						}
 					}
 				} else {
-					console.error(
+					ReactShared.console.error(
 						'A single row was passed to a <SuspenseList revealOrder="%s" />. ' +
 							'This is not useful since it needs multiple rows. ' +
 							'Did you mean to pass multiple children or an array?',
@@ -2320,25 +2208,25 @@ function _updateSuspenseListComponent(current: Fiber | undefined, workInProgress
 
 	reconcileChildren(current, workInProgress, newChildren, renderLanes);
 
-	let suspenseContext = suspenseStackCursor.current;
+	let suspenseContext = ReactFiberSuspenseContext.suspenseStackCursor.current;
 
-	const shouldForceFallback = hasSuspenseContext(suspenseContext, ForceSuspenseFallback);
+	const shouldForceFallback = ReactFiberSuspenseContext.hasSuspenseContext(suspenseContext, ReactFiberSuspenseContext.ForceSuspenseFallback);
 	if (shouldForceFallback) {
-		suspenseContext = setShallowSuspenseContext(suspenseContext, ForceSuspenseFallback);
-		workInProgress.flags |= DidCapture;
+		suspenseContext = ReactFiberSuspenseContext.setShallowSuspenseContext(suspenseContext, ReactFiberSuspenseContext.ForceSuspenseFallback);
+		workInProgress.flags |= ReactFiberFlags.DidCapture;
 	} else {
-		const didSuspendBefore = current !== undefined && (current.flags & DidCapture) !== NoFlags;
+		const didSuspendBefore = current !== undefined && (current.flags & ReactFiberFlags.DidCapture) !== ReactFiberFlags.NoFlags;
 		if (didSuspendBefore) {
 			// If we previously forced a fallback, we need to schedule work
 			// on any nested boundaries to let them know to try to render
 			// again. This is the same as context updating.
 			propagateSuspenseContextChange(workInProgress, workInProgress.child, renderLanes);
 		}
-		suspenseContext = setDefaultShallowSuspenseContext(suspenseContext);
+		suspenseContext = ReactFiberSuspenseContext.setDefaultShallowSuspenseContext(suspenseContext);
 	}
-	pushSuspenseContext(workInProgress, suspenseContext);
+	ReactFiberSuspenseContext.pushSuspenseContext(workInProgress, suspenseContext);
 
-	if ((workInProgress.mode & BlockingMode) === NoMode) {
+	if ((workInProgress.mode & ReactTypeOfMode.BlockingMode) === ReactTypeOfMode.NoMode) {
 		// In legacy mode, SuspenseList doesn't work so we just
 		// use make it a noop by treating it as the default revealOrder.
 		workInProgress.memoizedState = undefined;
@@ -2419,7 +2307,7 @@ function _updateSuspenseListComponent(current: Fiber | undefined, workInProgress
 }
 
 function updatePortalComponent(current: Fiber | undefined, workInProgress: Fiber, renderLanes: Lanes) {
-	pushHostContainer(workInProgress, (workInProgress.stateNode as Record<string, unknown>).containerInfo as Container);
+	ReactFiberHostContext.pushHostContainer(workInProgress, (workInProgress.stateNode as Record<string, unknown>).containerInfo as Container);
 	const nextChildren = workInProgress.pendingProps;
 	if (current === undefined) {
 		// Portals are special because we don't append the children during mount
@@ -2445,11 +2333,11 @@ function updateContextProvider(current: Fiber | undefined, workInProgress: Fiber
 
 	const newValue = newProps.value;
 
-	if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+	if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 		if (!('value' in newProps)) {
 			if (!hasWarnedAboutUsingNoValuePropOnContextProvider) {
 				hasWarnedAboutUsingNoValuePropOnContextProvider = true;
-				console.error(
+				ReactShared.console.error(
 					'The `value` prop is required for the `<Context.Provider>`. Did you misspell it or forget to pass it?'
 				);
 			}
@@ -2458,27 +2346,27 @@ function updateContextProvider(current: Fiber | undefined, workInProgress: Fiber
 		const validateProps = (workInProgress.type as Record<string, unknown>).validateProps as unknown;
 
 		if (providerPropTypes || validateProps) {
-			checkPropTypes(providerPropTypes, validateProps as any, newProps, 'prop', 'Context.Provider');
+			ReactShared.checkPropTypes(providerPropTypes, validateProps as any, newProps, 'prop', 'Context.Provider');
 		}
 	}
 
-	pushProvider(workInProgress, newValue);
+	ReactFiberNewContext.pushProvider(workInProgress, newValue);
 
 	if (oldProps !== undefined) {
 		const oldValue = oldProps.value;
-		const changedBits = calculateChangedBits(context as any, newValue, oldValue);
+		const changedBits = ReactFiberNewContext.calculateChangedBits(context as any, newValue, oldValue);
 		if (changedBits === 0) {
 			// No change. Bailout early if children are the same.
 			if (
 				(oldProps as Record<string, unknown>).children === (newProps as Record<string, unknown>).children &&
-				!hasLegacyContextChanged()
+				!ReactFiberContext.hasContextChanged()
 			) {
 				return bailoutOnAlreadyFinishedWork(current, workInProgress, renderLanes);
 			}
 		} else {
 			// The context value changed. Search for matching consumers and schedule
 			// them to update.
-			propagateContextChange(workInProgress, context as any, changedBits, renderLanes);
+			ReactFiberNewContext.propagateContextChange(workInProgress, context as any, changedBits, renderLanes);
 		}
 	}
 
@@ -2501,7 +2389,7 @@ function updateContextConsumer(current: Fiber | undefined, workInProgress: Fiber
 	// reduce size and overhead. The separate object references context via
 	// a property called "_context", which also gives us the ability to check
 	// in DEV mode if this property exists or not and warn if it does not.
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (context._context === undefined) {
 			// This may be because it's a Context (rather than a Consumer).
 			// Or it may be because it's older React where they're the same thing.
@@ -2509,7 +2397,7 @@ function updateContextConsumer(current: Fiber | undefined, workInProgress: Fiber
 			if ((context as unknown) !== (context as Record<string, unknown>).Consumer) {
 				if (!hasWarnedAbout.usingContextAsConsumer) {
 					hasWarnedAbout.usingContextAsConsumer = true;
-					console.error(
+					ReactShared.console.error(
 						'Rendering <Context> directly is not supported and will be removed in ' +
 							'a future major release. Did you mean to render <Context.Consumer> instead?'
 					);
@@ -2522,9 +2410,9 @@ function updateContextConsumer(current: Fiber | undefined, workInProgress: Fiber
 	const newProps = workInProgress.pendingProps as Record<string, unknown>;
 	let render = newProps.children as (value: any) => any;
 	if (newProps.render !== undefined) {
-		if (__DEV__ && __COMPAT_WARNINGS__ && !hasWarnedAbout.usingLegacyConsumer) {
+		if (ReactGlobals.__DEV__ && ReactGlobals.__COMPAT_WARNINGS__ && !hasWarnedAbout.usingLegacyConsumer) {
 			hasWarnedAbout.usingLegacyConsumer = true;
-			console.warn(
+			ReactShared.console.warn(
 				"Your Context.Consumer component is using legacy Roact syntax, which won't be supported in future versions of Roact. \n" +
 					"Please provide no props and supply the 'render' function as a child (the 3rd argument of createElement)."
 			);
@@ -2532,9 +2420,9 @@ function updateContextConsumer(current: Fiber | undefined, workInProgress: Fiber
 		render = newProps.render as (value: any) => any;
 	}
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (typeOf(render) !== 'function') {
-			console.error(
+			ReactShared.console.error(
 				'A context consumer was rendered with multiple children, or a child ' +
 					"that isn't a function. A context consumer expects a single child " +
 					'that is a function. If you did pass a function, make sure there ' +
@@ -2543,20 +2431,20 @@ function updateContextConsumer(current: Fiber | undefined, workInProgress: Fiber
 		}
 	}
 
-	prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
-	const newValue = readContext(context as any, newProps.unstable_observedBits as number | boolean | undefined);
+	ReactFiberNewContext.prepareToReadContext(workInProgress, renderLanes, markWorkInProgressReceivedUpdate);
+	const newValue = ReactFiberNewContext.readContext(context as any, newProps.unstable_observedBits as number | boolean | undefined);
 	let newChildren: any;
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		ReactCurrentOwner.current = workInProgress;
-		setIsRendering(true);
+		ReactCurrentFiber.setIsRendering(true);
 		newChildren = render(newValue);
-		setIsRendering(false);
+		ReactCurrentFiber.setIsRendering(false);
 	} else {
 		newChildren = render(newValue);
 	}
 
 	// React DevTools reads this flag.
-	workInProgress.flags |= PerformedWork;
+	workInProgress.flags |= ReactFiberFlags.PerformedWork;
 	reconcileChildren(current, workInProgress, newChildren, renderLanes);
 	return workInProgress.child;
 }
@@ -2591,7 +2479,7 @@ function bailoutOnAlreadyFinishedWork(current: Fiber | undefined, workInProgress
 		workInProgress.dependencies = current.dependencies;
 	}
 
-	if (enableProfilerTimer) {
+	if (ReactShared.ReactFeatureFlags.enableProfilerTimer) {
 		// Don't update "base" render times for bailouts.
 		stopProfilerTimerIfRunning(workInProgress);
 	}
@@ -2599,7 +2487,7 @@ function bailoutOnAlreadyFinishedWork(current: Fiber | undefined, workInProgress
 	markSkippedUpdateLanes(workInProgress.lanes);
 
 	// Check if the children have any pending work.
-	if (!includesSomeLane(renderLanes, workInProgress.childLanes)) {
+	if (!ReactFiberLane.includesSomeLane(renderLanes, workInProgress.childLanes)) {
 		// The children don't have any work either. We can skip them.
 		// TODO: Once we add back resuming, we should check if the children are
 		// a work-in-progress set. If so, we need to transfer their effects.
@@ -2613,7 +2501,7 @@ function bailoutOnAlreadyFinishedWork(current: Fiber | undefined, workInProgress
 }
 
 function remountFiber(current: Fiber | undefined, oldWorkInProgress: Fiber, newWorkInProgress: Fiber) {
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		const returnFiber = oldWorkInProgress.return_;
 		if (returnFiber === undefined) {
 			error('Cannot swap the root fiber.');
@@ -2653,12 +2541,12 @@ function remountFiber(current: Fiber | undefined, oldWorkInProgress: Fiber, newW
 		if (deletions === undefined) {
 			returnFiber.deletions = [current as Fiber];
 			// TODO (effects) Rename this to better reflect its new usage (e.g. ChildDeletions)
-			returnFiber.flags |= Deletion;
+			returnFiber.flags |= ReactFiberFlags.Deletion;
 		} else {
 			deletions.push(current as Fiber);
 		}
 
-		newWorkInProgress.flags |= Placement;
+		newWorkInProgress.flags |= ReactFiberFlags.Placement;
 
 		// Restart work from the new fiber.
 		return newWorkInProgress;
@@ -2670,13 +2558,13 @@ function remountFiber(current: Fiber | undefined, oldWorkInProgress: Fiber, newW
 export function beginWork(current: Fiber | undefined, workInProgress: Fiber, renderLanes: Lanes): Fiber | undefined {
 	const updateLanes = workInProgress.lanes;
 
-	if (__DEV__) {
+	if (ReactGlobals.__DEV__) {
 		if (workInProgress._debugNeedsRemount && current !== undefined) {
 			// This will restart the begin phase with a new fiber.
 			return remountFiber(
 				current,
 				workInProgress,
-				createFiberFromTypeAndProps(
+				ReactFiber.createFiberFromTypeAndProps(
 					workInProgress.type,
 					workInProgress.key,
 					workInProgress.pendingProps,
@@ -2694,46 +2582,46 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 
 		if (
 			oldProps !== newProps ||
-			hasLegacyContextChanged() ||
+			ReactFiberContext.hasContextChanged() ||
 			// Force a re-render if the implementation changed due to hot reload:
-			(__DEV__ ? (workInProgress.type as unknown) !== (current.type as unknown) : false)
+			(ReactGlobals.__DEV__ ? (workInProgress.type as unknown) !== (current.type as unknown) : false)
 		) {
 			// If props or context changed, mark the fiber as having performed work.
 			// This may be unset if the props are determined to be equal later (memo).
 			didReceiveUpdate = true;
-		} else if (!includesSomeLane(renderLanes, updateLanes)) {
+		} else if (!ReactFiberLane.includesSomeLane(renderLanes, updateLanes)) {
 			didReceiveUpdate = false;
 			// This fiber does not have any pending work. Bailout without entering
 			// the begin phase. There's still some bookkeeping we that needs to be done
 			// in this optimized path, mostly pushing stuff onto the stack.
 			switch (workInProgress.tag) {
-				case HostRoot:
+				case ReactWorkTags.HostRoot:
 					pushHostRootContext(workInProgress);
-					resetHydrationState();
+					ReactFiberHydrationContext.resetHydrationState();
 					break;
-				case HostComponent:
-					pushHostContext(workInProgress);
+				case ReactWorkTags.HostComponent:
+					ReactFiberHostContext.pushHostContext(workInProgress);
 					break;
-				case ClassComponent: {
+				case ReactWorkTags.ClassComponent: {
 					const Component = workInProgress.type;
-					if (isLegacyContextProvider(Component)) {
-						pushLegacyContextProvider(workInProgress);
+					if (ReactFiberContext.isContextProvider(Component)) {
+						ReactFiberContext.pushContextProvider(workInProgress);
 					}
 					break;
 				}
-				case HostPortal:
-					pushHostContainer(
+				case ReactWorkTags.HostPortal:
+					ReactFiberHostContext.pushHostContainer(
 						workInProgress,
 						(workInProgress.stateNode as Record<string, unknown>).containerInfo as Container
 					);
 					break;
-				case ContextProvider: {
+				case ReactWorkTags.ContextProvider: {
 					const newValue = (workInProgress.memoizedProps as Record<string, unknown>).value;
-					pushProvider(workInProgress, newValue);
+					ReactFiberNewContext.pushProvider(workInProgress, newValue);
 					break;
 				}
-				case Profiler:
-					if (enableProfilerTimer) {
+				case ReactWorkTags.Profiler:
+					if (ReactShared.ReactFeatureFlags.enableProfilerTimer) {
 						// Reset effect durations for the next eventual effect phase.
 						// These are reset during render to allow the DevTools commit hook a chance to read them,
 						const stateNode = workInProgress.stateNode;
@@ -2741,19 +2629,19 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 						stateNode.passiveEffectDuration = 0;
 					}
 					break;
-				case SuspenseComponent: {
+				case ReactWorkTags.SuspenseComponent: {
 					const state = workInProgress.memoizedState as Record<string, unknown> | undefined;
 					if (state !== undefined) {
-						if (enableSuspenseServerRenderer) {
+						if (ReactShared.ReactFeatureFlags.enableSuspenseServerRenderer) {
 							if (state.dehydrated !== undefined) {
-								pushSuspenseContext(
+								ReactFiberSuspenseContext.pushSuspenseContext(
 									workInProgress,
-									setDefaultShallowSuspenseContext(suspenseStackCursor.current)
+									ReactFiberSuspenseContext.setDefaultShallowSuspenseContext(ReactFiberSuspenseContext.suspenseStackCursor.current)
 								);
 								// We know that this component will suspend again because if it has
 								// been unsuspended it has committed as a resolved Suspense component.
 								// If it needs to be retried, it should have work scheduled on it.
-								workInProgress.flags |= DidCapture;
+								workInProgress.flags |= ReactFiberFlags.DidCapture;
 								// We should never render the children of a dehydrated boundary until we
 								// upgrade it. We return undefined instead of bailoutOnAlreadyFinishedWork.
 								return undefined;
@@ -2766,16 +2654,16 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 						// child fragment.
 						const primaryChildFragment = workInProgress.child as Fiber;
 						const primaryChildLanes = primaryChildFragment.childLanes;
-						if (includesSomeLane(renderLanes, primaryChildLanes)) {
+						if (ReactFiberLane.includesSomeLane(renderLanes, primaryChildLanes)) {
 							// The primary children have pending work. Use the normal path
 							// to attempt to render the primary children again.
 							return updateSuspenseComponent(current, workInProgress, renderLanes);
 						} else {
 							// The primary child fragment does not have pending work marked
 							// on it
-							pushSuspenseContext(
+							ReactFiberSuspenseContext.pushSuspenseContext(
 								workInProgress,
-								setDefaultShallowSuspenseContext(suspenseStackCursor.current)
+								ReactFiberSuspenseContext.setDefaultShallowSuspenseContext(ReactFiberSuspenseContext.suspenseStackCursor.current)
 							);
 							// The primary children do not have pending work with sufficient
 							// priority. Bailout.
@@ -2789,19 +2677,19 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 							}
 						}
 					} else {
-						pushSuspenseContext(
+						ReactFiberSuspenseContext.pushSuspenseContext(
 							workInProgress,
-							setDefaultShallowSuspenseContext(suspenseStackCursor.current)
+							ReactFiberSuspenseContext.setDefaultShallowSuspenseContext(ReactFiberSuspenseContext.suspenseStackCursor.current)
 						);
 					}
 					break;
 				}
-				case SuspenseListComponent: {
+				case ReactWorkTags.SuspenseListComponent: {
 					unimplemented('beginWork: SuspenseListComponent');
 					break;
 				}
-				case OffscreenComponent:
-				case LegacyHiddenComponent: {
+				case ReactWorkTags.OffscreenComponent:
+				case ReactWorkTags.LegacyHiddenComponent: {
 					// Need to check if the tree still needs to be deferred. This is
 					// almost identical to the logic used in the normal update path,
 					// so we'll just enter that. The only difference is we'll bail out
@@ -2810,13 +2698,13 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 					// TODO: Probably should refactor `beginWork` to split the bailout
 					// path from the normal path. I'm tempted to do a labeled break here
 					// but I won't :)
-					workInProgress.lanes = NoLanes;
+					workInProgress.lanes = ReactFiberLane.NoLanes;
 					return updateOffscreenComponent(current, workInProgress, renderLanes);
 				}
 			}
 			return bailoutOnAlreadyFinishedWork(current, workInProgress, renderLanes);
 		} else {
-			if ((current.flags & ForceUpdateForLegacySuspense) !== NoFlags) {
+			if ((current.flags & ReactFiberFlags.ForceUpdateForLegacySuspense) !== ReactFiberFlags.NoFlags) {
 				// This is a special case that only exists for legacy mode.
 				// See https://github.com/facebook/react/pull/19216.
 				didReceiveUpdate = true;
@@ -2837,17 +2725,17 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 	// the update queue. However, there's an exception: SimpleMemoComponent
 	// sometimes bails out later in the begin phase. This indicates that we should
 	// move this assignment out of the common path and into each branch.
-	workInProgress.lanes = NoLanes;
+	workInProgress.lanes = ReactFiberLane.NoLanes;
 
 	switch (workInProgress.tag) {
-		case IndeterminateComponent: {
+		case ReactWorkTags.IndeterminateComponent: {
 			return mountIndeterminateComponent(current, workInProgress, workInProgress.type, renderLanes);
 		}
-		case LazyComponent: {
+		case ReactWorkTags.LazyComponent: {
 			const elementType = workInProgress.elementType;
 			return mountLazyComponent(current, workInProgress, elementType, updateLanes, renderLanes);
 		}
-		case FunctionComponent: {
+		case ReactWorkTags.FunctionComponent: {
 			const Component = workInProgress.type as Record<string, unknown>;
 			const unresolvedProps = workInProgress.pendingProps;
 			const resolvedProps =
@@ -2856,7 +2744,7 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 					: resolveDefaultProps(Component, unresolvedProps);
 			return updateFunctionComponent(current, workInProgress, Component, resolvedProps, renderLanes);
 		}
-		case ClassComponent: {
+		case ReactWorkTags.ClassComponent: {
 			const Component = workInProgress.type as Record<string, unknown>;
 			const unresolvedProps = workInProgress.pendingProps;
 			const resolvedProps =
@@ -2865,17 +2753,17 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 					: resolveDefaultProps(Component, unresolvedProps);
 			return updateClassComponent(current, workInProgress, Component, resolvedProps, renderLanes);
 		}
-		case HostRoot:
+		case ReactWorkTags.HostRoot:
 			return updateHostRoot(current, workInProgress, renderLanes);
-		case HostComponent:
+		case ReactWorkTags.HostComponent:
 			return updateHostComponent(current, workInProgress, renderLanes);
-		case HostText:
+		case ReactWorkTags.HostText:
 			return updateHostText(current, workInProgress);
-		case SuspenseComponent:
+		case ReactWorkTags.SuspenseComponent:
 			return updateSuspenseComponent(current, workInProgress, renderLanes);
-		case HostPortal:
+		case ReactWorkTags.HostPortal:
 			return updatePortalComponent(current, workInProgress, renderLanes);
-		case ForwardRef: {
+		case ReactWorkTags.ForwardRef: {
 			const type_ = workInProgress.type as Record<string, unknown>;
 			const unresolvedProps = workInProgress.pendingProps;
 			const resolvedProps =
@@ -2884,32 +2772,32 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 					: resolveDefaultProps(type_, unresolvedProps);
 			return updateForwardRef(current, workInProgress, type_, resolvedProps, renderLanes);
 		}
-		case Fragment:
+		case ReactWorkTags.Fragment:
 			return updateFragment(current, workInProgress, renderLanes);
-		case Mode:
+		case ReactWorkTags.Mode:
 			return updateMode(current, workInProgress, renderLanes);
-		case Profiler:
+		case ReactWorkTags.Profiler:
 			return updateProfiler(current, workInProgress, renderLanes);
-		case ContextProvider:
+		case ReactWorkTags.ContextProvider:
 			return updateContextProvider(current, workInProgress, renderLanes);
-		case ContextConsumer:
+		case ReactWorkTags.ContextConsumer:
 			return updateContextConsumer(current, workInProgress, renderLanes);
-		case MemoComponent: {
+		case ReactWorkTags.MemoComponent: {
 			const type_ = workInProgress.type as Record<string, unknown>;
 			const unresolvedProps = workInProgress.pendingProps;
 			// Resolve outer props first, then resolve inner props.
 			let resolvedProps = resolveDefaultProps(type_, unresolvedProps);
-			if (__DEV__ || __DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
+			if (ReactGlobals.__DEV__ || ReactGlobals.__DISABLE_ALL_WARNINGS_EXCEPT_PROP_VALIDATION__) {
 				if ((workInProgress.type as unknown) !== (workInProgress.elementType as unknown)) {
 					const outerPropTypes = type_.propTypes as Record<string, defined>;
 					const validateProps = type_.validateProps as unknown;
 					if (outerPropTypes || validateProps) {
-						checkPropTypes(
+						ReactShared.checkPropTypes(
 							outerPropTypes,
 							validateProps as any,
 							resolvedProps, // Resolved for outer only
 							'prop',
-							getComponentName(type_)
+							ReactShared.getComponentName(type_)
 						);
 					}
 				}
@@ -2917,7 +2805,7 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 			resolvedProps = resolveDefaultProps(type_.type as defined, resolvedProps);
 			return updateMemoComponent(current, workInProgress, type_, resolvedProps, updateLanes, renderLanes);
 		}
-		case SimpleMemoComponent: {
+		case ReactWorkTags.SimpleMemoComponent: {
 			return updateSimpleMemoComponent(
 				current,
 				workInProgress,
@@ -2927,7 +2815,7 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 				renderLanes
 			);
 		}
-		case IncompleteClassComponent: {
+		case ReactWorkTags.IncompleteClassComponent: {
 			const Component = workInProgress.type as Record<string, unknown>;
 			const unresolvedProps = workInProgress.pendingProps;
 			const resolvedProps =
@@ -2940,14 +2828,14 @@ export function beginWork(current: Fiber | undefined, workInProgress: Fiber, ren
 		// case FundamentalComponent:
 		// case ScopeComponent:
 		// case Block:
-		case OffscreenComponent: {
+		case ReactWorkTags.OffscreenComponent: {
 			return updateOffscreenComponent(current, workInProgress, renderLanes);
 		}
-		case LegacyHiddenComponent: {
+		case ReactWorkTags.LegacyHiddenComponent: {
 			return updateLegacyHiddenComponent(current, workInProgress, renderLanes);
 		}
 	}
-	invariant(
+	ReactShared.invariant(
 		false,
 		'Unknown unit of work tag (%s). This error is likely caused by a bug in ' + 'React. Please file an issue.',
 		workInProgress.tag
