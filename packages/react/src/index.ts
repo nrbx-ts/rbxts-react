@@ -31,7 +31,9 @@
  */
 
 /// <reference types="@rbxts/types" />
-export type { JSXIntrinsicElements } from './jsx';
+import type { ReactElement as SharedReactElement } from '@nrbx/react-shared';
+import type { JSXIntrinsicElements, JSXReactNode } from './jsx-types';
+export type { JSXIntrinsicElements } from './jsx-types';
 
 import core, {
 	Component,
@@ -231,27 +233,12 @@ function setupHoverHandlers(
  *
  * @public
  */
-export function createElement<P = Record<string, unknown>>(
-	elementType: string,
-	config?: P,
-	...children: unknown[]
-): unknown;
-
-export function createElement<P = Record<string, unknown>>(
-	elementType: (props: P) => unknown,
-	config?: P,
-	...children: unknown[]
-): unknown;
-
-export function createElement(
-	elementType: string | ((...args: never[]) => unknown),
-	config?: Record<string, unknown>,
-	...children: unknown[]
-): unknown {
+export function createElement(elementType: any, config?: any, ...children: any[]): SharedReactElement;
+export function createElement(elementType: unknown, config?: unknown, ...children: unknown[]): SharedReactElement {
 	// React tracks component identity through its own element machinery, so
-	// invoking the function here would bypass fibers, hooks, and suspense.
-	if (type(elementType) === 'function') {
-		return coreCreateElement(elementType, config, ...children);
+	// invoking non-string types here would bypass fibers, hooks, and suspense.
+	if (type(elementType) !== 'string') {
+		return coreCreateElement(elementType, config, ...children) as unknown as SharedReactElement;
 	}
 
 	const tag = elementType as string;
@@ -261,7 +248,7 @@ export function createElement(
 	// Clone config to avoid mutation
 	const mergedConfig: Record<string, unknown> = {};
 	if (config !== undefined) {
-		for (const [k, v] of pairs(config)) {
+		for (const [k, v] of pairs(config as Record<string, unknown>)) {
 			mergedConfig[k] = v;
 		}
 	}
@@ -330,7 +317,7 @@ export function createElement(
 
 	applyStyleChildren(processedChildren, mergedConfig);
 
-	return coreCreateElement(resolvedTag, mergedConfig, ...processedChildren);
+	return coreCreateElement(resolvedTag, mergedConfig, ...processedChildren) as unknown as SharedReactElement;
 }
 
 // createFragment — <>...</>
@@ -341,8 +328,8 @@ export function createElement(
  * @param children - Fragment children.
  * @returns A React fragment element.
  */
-export function createFragment(...children: unknown[]): unknown {
-	return coreCreateElement(core.Fragment, undefined, ...children);
+export function createFragment(...children: unknown[]): SharedReactElement {
+	return coreCreateElement(core.Fragment, undefined, ...children) as unknown as SharedReactElement;
 }
 
 // Component / PureComponent
@@ -397,11 +384,11 @@ export { Component, PureComponent };
  *   Return `true` if the props are equal (skip re-render), `false` to re-render.
  * @returns A memoized version of the component.
  */
-export function memo<P extends Record<string, unknown>>(
+export function memo<P = Record<string, unknown>>(
 	component: (props: P) => unknown,
 	compare?: (oldProps: P, newProps: P) => boolean
-): (props: P) => unknown {
-	return coreMemo(component as never, compare as never) as unknown as (props: P) => unknown;
+): (props: P) => SharedReactElement {
+	return coreMemo(component as never, compare as never) as unknown as (props: P) => SharedReactElement;
 }
 
 // cloneElement
@@ -418,8 +405,12 @@ export function memo<P extends Record<string, unknown>>(
  * @param children - Additional children to append.
  * @returns A new React element.
  */
-export function cloneElement(element: unknown, props?: Record<string, unknown>, ...children: unknown[]): unknown {
-	return coreCloneElement(element as never, props, ...children);
+export function cloneElement(
+	element: unknown,
+	props?: Record<string, unknown>,
+	...children: unknown[]
+): SharedReactElement {
+	return coreCloneElement(element as never, props, ...children) as unknown as SharedReactElement;
 }
 
 // isValidElement
@@ -468,8 +459,19 @@ export function createRef<T>(): { current: T | undefined } {
  * const ThemeContext = React.createContext<Theme>(defaultTheme);
  * ```
  */
-export function createContext<T>(defaultValue: T): { Provider: unknown; Consumer: unknown; defaultValue: T } {
-	return coreCreateContext(defaultValue) as unknown as { Provider: unknown; Consumer: unknown; defaultValue: T };
+type ContextProviderComponent<T> = (props: { value: T; children?: unknown; key?: string | number }) => SharedReactElement;
+type ContextConsumerComponent<T> = (props: { children: (value: T) => unknown; key?: string | number }) => SharedReactElement;
+
+export function createContext<T>(defaultValue: T): {
+	Provider: ContextProviderComponent<T>;
+	Consumer: ContextConsumerComponent<T>;
+	defaultValue: T;
+} {
+	return coreCreateContext(defaultValue) as unknown as {
+		Provider: ContextProviderComponent<T>;
+		Consumer: ContextConsumerComponent<T>;
+		defaultValue: T;
+	};
 }
 
 // forwardRef
@@ -483,18 +485,24 @@ export function createContext<T>(defaultValue: T): { Provider: unknown; Consumer
  * ));
  * ```
  */
+type ForwardRefRender<T, P> = (props: P, ref: { current: T | undefined } | ((instance: T | undefined) => void)) => unknown;
+
 export function forwardRef<T, P = Record<string, unknown>>(
-	render: (props: P, ref: { current?: T }) => unknown
-): (props: P) => unknown {
-	return coreForwardRef(render as never) as unknown as (props: P) => unknown;
+	render: ForwardRefRender<T, P>
+): (props: P & { ref?: { current: T | undefined } | ((instance: T | undefined) => void) }) => SharedReactElement {
+	return coreForwardRef(render as never) as unknown as (
+		props: P & { ref?: { current: T | undefined } | ((instance: T | undefined) => void) }
+	) => SharedReactElement;
 }
 
 // Fragment symbol
 
+type BuiltinComponent = (props: { children?: unknown; fallback?: unknown; key?: string | number }) => SharedReactElement;
+
 /**
  * Used as a JSX fragment element. Prefer `<>...</>` syntax.
  */
-export const Fragment = core.Fragment;
+export const Fragment = core.Fragment as unknown as BuiltinComponent;
 
 // Suspense
 
@@ -507,14 +515,14 @@ export const Fragment = core.Fragment;
  * </Suspense>
  * ```
  */
-export const Suspense = core.Suspense;
+export const Suspense = core.Suspense as unknown as BuiltinComponent;
 
 // StrictMode
 
 /**
  * StrictMode enables additional development-mode checks and warnings.
  */
-export const StrictMode = core.StrictMode;
+export const StrictMode = core.StrictMode as unknown as BuiltinComponent;
 
 // Children utilities
 
@@ -546,8 +554,8 @@ export const Children: {
  */
 export function lazy<T extends Record<string, unknown>>(
 	factory: () => Promise<T>
-): (props: Record<string, unknown>) => unknown {
-	return coreLazy(factory as never) as unknown as (props: Record<string, unknown>) => unknown;
+): (props: Record<string, unknown>) => SharedReactElement {
+	return coreLazy(factory as never) as unknown as (props: Record<string, unknown>) => SharedReactElement;
 }
 
 // act — test utility
@@ -669,6 +677,124 @@ export {
 	REACT_OPAQUE_ID_TYPE,
 } from './internals';
 export type { CurrentDispatcherRef } from './internals';
+
+// React namespace types (compatibility with @rbxts/react style `React.ReactNode` etc.)
+
+namespace React {
+	export type Key = string | number;
+	export type ReactNode = JSXReactNode;
+	export type ReactNodeList = ReactNode;
+	export type ReactElement<P = any, T = any> = SharedReactElement<P, T>;
+	export type Element = ReactElement;
+	export type ElementType<P = any> = string | ComponentType<P>;
+	export type JSXElementConstructor<P> = ((props: P) => ReactNode) | (new (props: P) => { render(): ReactNode });
+	export type FunctionComponent<P = {}> = (props: P) => ReactNode;
+	export type FC<P = {}> = FunctionComponent<P>;
+	export type ComponentClass<P = {}, _S = {}> = new (props: P) => { render(): ReactNode };
+	export type ComponentType<P = {}> = FunctionComponent<P> | ComponentClass<P>;
+	export type ExoticComponent<P = {}> = (props: P) => ReactNode;
+	export type NamedExoticComponent<P = {}> = ExoticComponent<P> & { displayName?: string };
+	export type ForwardRefExoticComponent<P> = NamedExoticComponent<P>;
+	export type MemoExoticComponent<T extends ComponentType<any>> = T;
+	export type LazyExoticComponent<T extends ComponentType<any>> = T;
+	export type RefObject<T> = { readonly current: T | undefined };
+	export type RefCallback<T> = (instance: T | undefined) => void;
+	export type Ref<T> = RefCallback<T> | RefObject<T> | { current: T | undefined } | undefined;
+	export type MutableRefObject<T> = { current: T };
+	export type LegacyRef<T> = Ref<T>;
+	export type Attributes = { key?: Key | undefined; children?: ReactNode };
+	export type ClassAttributes<T> = Attributes & { ref?: LegacyRef<T> | undefined };
+	export type PropsWithChildren<P = {}> = P & { children?: ReactNode | undefined };
+	export type PropsWithoutRef<P> = P;
+	export type PropsWithRef<P> = P;
+	export type ComponentProps<T extends ElementType> = T extends JSXElementConstructor<infer P>
+		? P
+		: T extends keyof JSXIntrinsicElements
+			? JSXIntrinsicElements[T]
+			: T extends string
+				? Record<string, unknown>
+				: {};
+	export type ComponentPropsWithoutRef<T extends ElementType> = ComponentProps<T>;
+	export type ComponentPropsWithRef<T extends ElementType> = ComponentProps<T>;
+	export type Dispatch<A> = (value: A) => void;
+	export type SetStateAction<S> = S | ((prevState: S) => S);
+	export type EffectCallback = () => (() => void) | void;
+	export type DependencyList = readonly unknown[];
+	export type InstanceEvent<T extends Instance> = {
+		[K in keyof T as T[K] extends RBXScriptSignal ? K : never]?: T[K] extends RBXScriptSignal<infer F>
+			? (rbx: T, ...args: Parameters<F>) => void
+			: never;
+	};
+	export type InstanceChangeEvent<T extends Instance> = {
+		[K in keyof T as T[K] extends RBXScriptSignal | Callback ? never : K]?: (rbx: T) => void;
+	};
+	export type InstanceProps<T extends Instance> = {
+		[P in keyof T]?: T[P] | Binding<T[P]>;
+	} & {
+		Event?: InstanceEvent<T>;
+		Change?: InstanceChangeEvent<T>;
+		Tag?: string;
+		className?: string;
+		children?: ReactNode;
+		key?: Key;
+		ref?: Ref<T>;
+	};
+	export interface Binding<T> {
+		getValue(): T;
+		map<U>(predicate: (value: T) => U): Binding<U>;
+	}
+	export namespace JSX {
+		export type Element = SharedReactElement<any, any>;
+		export type ElementType =
+			| string
+			| ((props: any) => ReactNode)
+			| (new (props: any) => { render(): ReactNode });
+		export interface ElementClass {
+			render(): ReactNode;
+		}
+		export interface ElementAttributesProperty {
+			props: {};
+		}
+		export interface ElementChildrenAttribute {
+			children: {};
+		}
+		export interface IntrinsicAttributes {
+			key?: Key;
+			children?: ReactNode;
+		}
+		export interface IntrinsicClassAttributes<T> {
+			ref?: Ref<T>;
+		}
+		export interface IntrinsicElements extends JSXIntrinsicElements {}
+	}
+}
+
+// Named type re-exports for @rbxts/react compatibility
+
+export type ReactNode = React.ReactNode;
+export type ReactNodeList = React.ReactNodeList;
+export type ReactElement<P = any, T = any> = React.ReactElement<P, T>;
+export type Key = React.Key;
+export type ElementType<P = any> = React.ElementType<P>;
+export type JSXElementConstructor<P> = React.JSXElementConstructor<P>;
+export type FunctionComponent<P = {}> = React.FunctionComponent<P>;
+export type FC<P = {}> = React.FC<P>;
+export type ComponentClass<P = {}, S = {}> = React.ComponentClass<P, S>;
+export type ComponentType<P = {}> = React.ComponentType<P>;
+export type PropsWithChildren<P = {}> = React.PropsWithChildren<P>;
+export type ComponentProps<T extends ElementType> = React.ComponentProps<T>;
+export type Ref<T> = React.Ref<T>;
+export type RefObject<T> = React.RefObject<T>;
+export type MutableRefObject<T> = React.MutableRefObject<T>;
+export type Dispatch<A> = React.Dispatch<A>;
+export type SetStateAction<S> = React.SetStateAction<S>;
+export type EffectCallback = React.EffectCallback;
+export type DependencyList = React.DependencyList;
+export type Binding<T> = React.Binding<T>;
+export type InferEnumNames<T> = T extends EnumItem ? T['Name'] : never;
+export type InstanceEvent<T extends Instance> = React.InstanceEvent<T>;
+export type InstanceChangeEvent<T extends Instance> = React.InstanceChangeEvent<T>;
+export type InstanceProps<T extends Instance> = React.InstanceProps<T>;
 
 // Default export (for import React from "@nrbx/react")
 

@@ -30,7 +30,16 @@ import type { Container } from './ReactRobloxHostTypes';
 import { createRoot, createBlockingRoot, createLegacyRoot, isValidContainer } from './ReactRobloxRoot';
 import { Reconciler as ReactReconciler } from './ReactRobloxReconciler';
 import type { Fiber } from '@nrbx/react-reconciler';
-import { invariant, ReactVersion, ReactFeatureFlags, Event, Change, Tag, type ReactNodeList } from '@nrbx/react-shared';
+import {
+	invariant,
+	ReactVersion,
+	ReactFeatureFlags,
+	Event,
+	Change,
+	Tag,
+	type ReactNodeList,
+	type ReactPortal,
+} from '@nrbx/react-shared';
 import {
 	getInstanceFromNode,
 	getNodeFromInstance,
@@ -80,9 +89,9 @@ const { enableNewReconciler } = ReactFeatureFlags;
  * @param key - Optional React key for the portal.
  * @returns A React portal element.
  */
-function createPortal(children: ReactNodeList, container: Container, key?: string): unknown {
+function createPortal(children: ReactNodeList, container: Container, key?: string): ReactPortal {
 	invariant(isValidContainer(container), 'Target container is not a Roblox Instance.');
-	return createPortalImpl(children, container, undefined, key);
+	return createPortalImpl(children, container, undefined, key) as ReactPortal;
 }
 
 // flushSync

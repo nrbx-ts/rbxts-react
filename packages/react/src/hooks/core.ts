@@ -33,6 +33,9 @@ import {
  * btnRef.current?.CaptureFocus();
  * ```
  */
+export function useRef<T>(initialValue: T): { current: T };
+export function useRef<T>(initialValue: T | undefined): { current: T | undefined };
+export function useRef<T = undefined>(): { current: T | undefined };
 export function useRef<T>(initialValue?: T): { current: T | undefined } {
 	return coreUseRef(initialValue as T) as { current: T | undefined };
 }
@@ -47,8 +50,16 @@ export function useRef<T>(initialValue?: T): { current: T | undefined } {
  * const [name, setName] = useState<string>();
  * ```
  */
-export function useState<S>(initialState: S | (() => S)): LuaTuple<[S, (newState: S | ((prevState: S) => S)) => void]> {
-	return coreUseState(initialState) as unknown as LuaTuple<[S, (ns: S | ((prev: S) => S)) => void]>;
+export function useState<S>(initialState: S | (() => S)): LuaTuple<[S, (newState: S | ((prevState: S) => S)) => void]>;
+export function useState<S = undefined>(): LuaTuple<
+	[S | undefined, (newState: S | undefined | ((prevState: S | undefined) => S | undefined)) => void]
+>;
+export function useState<S>(
+	initialState?: S | (() => S)
+): LuaTuple<[S | undefined, (newState: S | undefined | ((prevState: S | undefined) => S | undefined)) => void]> {
+	return coreUseState(initialState as S) as unknown as LuaTuple<
+		[S | undefined, (ns: S | undefined | ((prev: S | undefined) => S | undefined)) => void]
+	>;
 }
 
 // useReducer
@@ -117,8 +128,8 @@ export function useLayoutEffect(effect: () => (() => void) | void, deps?: unknow
  * const sorted = useMemo(() => sortItems(items), [items]);
  * ```
  */
-export function useMemo<T>(factory: () => T, deps: unknown[]): T {
-	return coreUseMemo(factory, deps) as T;
+export function useMemo<T>(factory: () => T, deps?: readonly unknown[]): T {
+	return coreUseMemo(factory, deps as unknown[] | undefined) as T;
 }
 
 // useCallback
@@ -130,8 +141,8 @@ export function useMemo<T>(factory: () => T, deps: unknown[]): T {
  * const onClick = useCallback(() => handleClick(id), [id]);
  * ```
  */
-export function useCallback<T extends (...args: never[]) => unknown>(callback: T, deps: unknown[]): T {
-	return coreUseCallback(callback, deps) as T;
+export function useCallback<T extends (...args: never[]) => unknown>(callback: T, deps?: readonly unknown[]): T {
+	return coreUseCallback(callback, deps as unknown[] | undefined) as T;
 }
 
 // useContext

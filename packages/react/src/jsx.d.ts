@@ -26,26 +26,52 @@
 
 /// <reference types="@rbxts/types" />
 
-export {};
-
-declare global {
-	namespace JSX {
+declare namespace JSX {
 	// Element types
 
+	type ReactNode =
+		| import('@nrbx/react-shared').ReactNodeList
+		| import('@nrbx/react-shared').ReactElement<any, any>
+		| string
+		| number
+		| ReactNode[];
+
 	/** A React element. */
-	type Element = unknown;
+	type Element = import('@nrbx/react-shared').ReactElement<any, any>;
 	/** The type of a React element (string or component). */
+	type ElementType =
+		| string
+		| ((props: any) => ReactNode)
+		| (new (props: any) => { render(): ReactNode });
 	interface ElementClass {
-		render(): unknown;
+		render(): ReactNode;
 	}
 	/** Attributes object for JSX elements. */
 	interface ElementAttributesProperty {
-		props: Record<string, unknown>;
+		props: {};
 	}
 	/** Children property name. */
 	interface ElementChildrenAttribute {
-		children: Record<string, unknown>;
+		children: {};
 	}
+	interface IntrinsicAttributes {
+		key?: string | number;
+		children?: ReactNode;
+	}
+	interface IntrinsicClassAttributes<T> {
+		ref?: { readonly current: T | undefined } | ((instance: T | undefined) => void);
+	}
+	type Ref<T> =
+		| { readonly current: T | undefined }
+		| { current: T | undefined }
+		| ((instance: T | undefined) => void);
+	interface Binding<T> {
+		getValue(): T;
+		map<U>(predicate: (value: T) => U): Binding<U>;
+	}
+	type InstancePropertyProps<T> = {
+		[P in keyof T]?: T[P] | Binding<T[P]>;
+	};
 
 	// CSS-like Event Props (onClick, onHover, etc.)
 
@@ -194,7 +220,7 @@ declare global {
 	 * backward-compatibility but the `onXxx` style is preferred.
 	 */
 	type RobloxIntrinsicElements = {
-		[K in keyof CreatableInstances as Lowercase<K>]: Partial<CreatableInstances[K]> &
+		[K in keyof CreatableInstances as Lowercase<K>]: InstancePropertyProps<CreatableInstances[K]> &
 			CommonEventHandlers<CreatableInstances[K] & GuiObject> & {
 				/** [Legacy] Roblox events table (e.g., `Event={{ Activated: fn }}`). Prefer `onClick` etc. */
 				Event?: Partial<InstanceEventNames<K>>;
@@ -202,10 +228,14 @@ declare global {
 				Change?: Partial<InstanceChangeEventNames<K>>;
 				/** Tailwind class names. */
 				className?: string;
+				/** Children rendered inside this element. */
+				children?: ReactNode;
 				/** React `key` for list reconciliation. */
 				key?: string | number;
 				/** React `ref` for instance reference. */
-				ref?: { current?: CreatableInstances[K] } | ((instance: CreatableInstances[K]) => void);
+				ref?: Ref<CreatableInstances[K]>;
+				/** CollectionService tag applied while mounted. */
+				Tag?: string;
 				/**
 				 * **[Experimental]** When `true`, the user can drag this element
 				 * freely within its parent container. Disabled by default.
@@ -231,7 +261,7 @@ declare global {
 	 */
 	type HTMLToRobloxProps<Tag extends keyof HTMLElementClassMap> =
 		HTMLElementClassMap[Tag] extends keyof CreatableInstances
-			? Partial<CreatableInstances[HTMLElementClassMap[Tag]]>
+			? InstancePropertyProps<CreatableInstances[HTMLElementClassMap[Tag]]>
 			: Record<string, any>;
 
 	/**
@@ -259,18 +289,14 @@ declare global {
 		/** [Legacy] Change events. */
 		Change?: HTMLElementChangeEvents<Tag>;
 		className?: string;
+		children?: ReactNode;
 		key?: string | number;
-		ref?:
-			| {
-					current?: HTMLElementClassMap[Tag] extends keyof CreatableInstances
-						? CreatableInstances[HTMLElementClassMap[Tag]]
-						: Instance;
-			  }
-			| ((
-					instance: HTMLElementClassMap[Tag] extends keyof CreatableInstances
-						? CreatableInstances[HTMLElementClassMap[Tag]]
-						: Instance
-			  ) => void);
+		Tag?: string;
+		ref?: Ref<
+			HTMLElementClassMap[Tag] extends keyof CreatableInstances
+				? CreatableInstances[HTMLElementClassMap[Tag]]
+				: Instance
+		>;
 		/**
 		 * **[Experimental]** When `true`, the user can drag this element
 		 * freely within its parent container. Disabled by default.
@@ -378,7 +404,10 @@ declare global {
 	 * native Roblox class elements and all HTML elements.
 	 */
 	type IntrinsicElements = RobloxIntrinsicElements & HTMLIntrinsicElements;
-	}
 }
 
-export type JSXIntrinsicElements = JSX.IntrinsicElements;
+// Compatibility shim for packages whose typings still import from `@rbxts/react`.
+declare module '@rbxts/react' {
+	export * from '@nrbx/react';
+	export { default } from '@nrbx/react';
+}
