@@ -105,12 +105,12 @@ export function createStyleSystem(config: StyleConfig): {
 	};
 
 	// We import these lazily to avoid circular deps
-	const { resolveClassNameWithConfig } = (require as unknown as (path: string) => unknown)('./parser') as {
+	const { resolveClassNameWithConfig } = lazyImport<{
 		resolveClassNameWithConfig: (cls: string, cfg: ResolvedStyleConfig) => Record<string, unknown>;
-	};
-	const { cn: baseCn } = (require as unknown as (path: string) => unknown)('./cn') as {
+	}>('parser');
+	const { cn: baseCn } = lazyImport<{
 		cn: (...args: (string | undefined | boolean | 0)[]) => string;
-	};
+	}>('cn');
 
 	return {
 		tw: makeTw(scopedConfig, resolveClassNameWithConfig),
@@ -119,7 +119,21 @@ export function createStyleSystem(config: StyleConfig): {
 	};
 }
 
-// makeTw — helper to build a tw function for a given config
+// makeTw - helper to build a tw function for a given config
+
+function lazyImport<T>(moduleName: string): T {
+	const parent = (script as ModuleScript).Parent;
+	if (parent === undefined) {
+		error('Expected module parent to exist.');
+	}
+	const runtime = (_G as unknown as Record<string, { import(context: unknown, module: unknown, name: string): unknown }>)[
+		script as unknown as string
+	];
+	if (runtime === undefined) {
+		error('Expected roblox-ts runtime library in _G.');
+	}
+	return runtime.import(script, parent, moduleName) as T;
+}
 
 function makeTw(
 	cfg: ResolvedStyleConfig,

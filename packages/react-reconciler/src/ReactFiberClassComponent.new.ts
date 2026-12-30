@@ -208,7 +208,17 @@ export function applyDerivedStateFromProps<Props, State>(
 let classComponentUpdater: ClassComponentUpdater | undefined;
 
 function initializeClassComponentUpdater(): void {
-	const reactFiberWorkLoop = require(script.Parent!.WaitForChild('ReactFiberWorkLoop.new') as ModuleScript) as {
+	const parent = (script as ModuleScript).Parent;
+	if (parent === undefined) {
+		error('Expected module parent to exist.');
+	}
+	const runtime = (_G as unknown as Record<string, { import(context: unknown, module: unknown, name: string): unknown }>)[
+		script as unknown as string
+	];
+	if (runtime === undefined) {
+		error('Expected roblox-ts runtime library in _G.');
+	}
+	const reactFiberWorkLoop = runtime.import(script, parent, 'ReactFiberWorkLoop.new') as {
 		requestEventTime: () => number;
 		requestUpdateLane: (fiber: Fiber) => Lanes;
 		scheduleUpdateOnFiber: (fiber: Fiber, lane: Lanes, eventTime: number) => void;

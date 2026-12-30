@@ -79,9 +79,11 @@ let ReactFiberHotReloading:
 function getSiblingModule(moduleName: string): unknown {
 	const parent = (script as ModuleScript).Parent;
 	invariant(parent !== undefined, 'Expected module parent to exist.');
-	const child = parent.FindFirstChild(moduleName);
-	invariant(child?.IsA('ModuleScript') === true, "Expected sibling module '%s' to exist.", moduleName);
-	return require(child as ModuleScript);
+	const runtime = (_G as unknown as Record<string, { import(context: unknown, module: unknown, name: string): unknown }>)[
+		script as unknown as string
+	];
+	invariant(runtime !== undefined, 'Expected roblox-ts runtime library in _G.');
+	return runtime.import(script, parent, moduleName);
 }
 
 function markLegacyErrorBoundaryAsFailed(instance: unknown): void {

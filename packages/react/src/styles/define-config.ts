@@ -54,6 +54,7 @@
  */
 
 import type { StyleConfig } from './types';
+import { configureStyles } from './config';
 import {
 	setCustomCSSRules,
 	setCustomResolver,
@@ -67,9 +68,6 @@ import {
 export type { CSSRules, CustomResolver, ExperimentalFlags } from './custom-store';
 // Explicit import for local use in StyleSystemConfig
 import type { CSSRules, CustomResolver, ExperimentalFlags } from './custom-store';
-
-// Avoid circular dependency: parser.ts → define-config.ts → config.ts → parser.ts
-// We use a dynamic require for configureStyles, same pattern as config.ts uses for parser.ts
 
 /**
  * Full styling system configuration accepted by `defineConfig()`.
@@ -137,10 +135,7 @@ export interface StyleSystemConfig extends StyleConfig {
  * @param config - The full styling system configuration.
  */
 export function defineConfig(config: StyleSystemConfig): void {
-	// 1. Apply standard design-token overrides (dynamic require to avoid circular deps)
-	const { configureStyles } = (require as unknown as (path: string) => unknown)('./config') as {
-		configureStyles: (cfg: StyleConfig) => void;
-	};
+	// 1. Apply standard design-token overrides
 	configureStyles(config);
 
 	// 2. Merge custom CSS rules

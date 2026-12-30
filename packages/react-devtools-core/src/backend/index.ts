@@ -39,8 +39,17 @@ export function getRendererLazy(): RendererModule {
 	if (cachedRendererModule === undefined) {
 		// `script.Parent` is the `backend` folder; the compiled `renderer`
 		// ModuleScript sits alongside this file.
-		const rendererScript = script.Parent!.FindFirstChild('renderer') as ModuleScript;
-		cachedRendererModule = require(rendererScript) as RendererModule;
+		const parent = (script as ModuleScript).Parent;
+		if (parent === undefined) {
+			error('Expected module parent to exist.');
+		}
+		const runtime = (_G as unknown as Record<string, { import(context: unknown, module: unknown, name: string): unknown }>)[
+			script as unknown as string
+		];
+		if (runtime === undefined) {
+			error('Expected roblox-ts runtime library in _G.');
+		}
+		cachedRendererModule = runtime.import(script, parent, 'renderer') as RendererModule;
 	}
 
 	return cachedRendererModule;

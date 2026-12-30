@@ -10,6 +10,7 @@
  */
 
 import type { ResolvedStyleConfig } from './types';
+import { getStyleConfig } from './config';
 import { resolveColor, parseArbitraryColor, parseArbitraryLength } from './colors';
 import type { CSSRules, CustomResolver, ExperimentalFlags } from './custom-store';
 import { getCustomCSSRules, getCustomResolver, getExperimentalFlags } from './custom-store';
@@ -978,8 +979,5 @@ export function resolveClassNameWithConfig(className: string, cfg: ResolvedStyle
  *          `__styleChildren` for UIPadding and UICorner elements.
  */
 export function resolveClassName(className: string): Record<string, unknown> {
-	const { getStyleConfig } = (require as unknown as (path: string) => unknown)('./config') as {
-		getStyleConfig: () => ResolvedStyleConfig;
-	};
 	return resolveClassNameWithConfig(className, getStyleConfig());
 }
