@@ -140,8 +140,11 @@ function makeReactRobloxRoot(internalRoot: FiberRoot): RootType {
 	const root = {
 		_internalRoot: internalRoot,
 
-		render(children: unknown): void {
-			ReactFiberReconciler.updateContainer(children as ReactNodeList, root._internalRoot, undefined);
+		// Accepts both `root:render(x)` and `root.render(x)`. With a dot call,
+		// Luau passes the element in the `self` slot.
+		render(this: unknown, children: unknown): void {
+			const element = this === root ? children : this;
+			ReactFiberReconciler.updateContainer(element as ReactNodeList, root._internalRoot, undefined);
 		},
 
 		unmount(): void {
