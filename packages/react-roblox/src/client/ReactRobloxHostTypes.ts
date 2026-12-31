@@ -68,8 +68,8 @@ export type HostContext = Record<string, unknown>;
  * Object returned by `createRoot()`. Provides `render()` and `unmount()`.
  */
 export type RootType = {
-	render: (children: unknown) => void;
-	unmount: () => void;
+	render(children: unknown): void;
+	unmount(): void;
 	_internalRoot: unknown;
 };
 

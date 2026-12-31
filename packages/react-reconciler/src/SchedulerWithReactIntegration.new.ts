@@ -43,18 +43,6 @@ import { getCurrentUpdateLanePriority, setCurrentUpdateLanePriority, SyncLanePri
 
 const decoupleUpdatePriorityFromScheduler = ReactFeatureFlags.decoupleUpdatePriorityFromScheduler;
 
-/** Maximum time (ms) to spend in a single sync flush before yielding. */
-const MAX_SYNC_FLUSH_MS = 3000;
-
-/** Check interval - how often to check for yield during sync flush. */
-const SYNC_FLUSH_CHECK_INTERVAL = 10;
-
-/** Maximum iterations per callback before forcing yield (prevents infinite callback chains). */
-const MAX_CALLBACK_ITERATIONS = 1000;
-
-/** Reference the constants to prevent dead code elimination by roblox-ts. */
-const _syncFlushConstants = { MAX_SYNC_FLUSH_MS, SYNC_FLUSH_CHECK_INTERVAL, MAX_CALLBACK_ITERATIONS };
-
 export type SchedulerCallback = (isSync: boolean) => SchedulerCallback | void;
 
 type SchedulerCallbackOptions = { timeout?: number };
@@ -171,7 +159,6 @@ function flushSyncCallbackQueueImpl(): boolean {
 
 	let i = 0;
 	let previousLanePriority: number | undefined;
-	const flushStartTime = os.clock();
 
 	try {
 		if (decoupleUpdatePriorityFromScheduler) {
@@ -182,82 +169,16 @@ function flushSyncCallbackQueueImpl(): boolean {
 		const isSync = true;
 		const queue = syncQueue;
 
+		// Sync work is never yielded: as in upstream React, drain the whole
+		// queue, including callbacks pushed while flushing.
 		const doFlush = () => {
 			runWithPriority(ImmediatePriority, () => {
-				for (const callback of queue) {
+				while (i < queue.size()) {
+					let current: SchedulerCallback | undefined = queue[i];
 					i += 1;
-					let current: SchedulerCallback | undefined = callback;
-					let innerIterations = 0;
 					do {
 						current = current(isSync) as SchedulerCallback | undefined;
-						innerIterations += 1;
-						// Force yield if a single callback exceeds max iterations (infinite chain protection).
-						// Do NOT re-queue the current callback - it would just restart at 0 iterations.
-						if (innerIterations >= _syncFlushConstants.MAX_CALLBACK_ITERATIONS) {
-							if (__DEV__) {
-								console.error(
-									`Callback exceeded ${_syncFlushConstants.MAX_CALLBACK_ITERATIONS} iterations; ` +
-									`dropping to prevent infinite loop. This is likely a bug in the callback.`
-								);
-							}
-							// Drop the current callback, keep remaining queue.
-							if (syncQueue !== undefined) {
-								const remaining: SchedulerCallback[] = [];
-								for (let j = i; j < queue.size(); j++) {
-									remaining.push(queue[j]);
-								}
-								syncQueue = remaining;
-							}
-							unstable_scheduleCallback(
-								SchedulerImmediatePriority,
-								flushSyncCallbackQueue as unknown as SchedulerTaskCallback
-							);
-							return;
-						}
-						// Yield check inside callback chain to prevent infinite inner loop.
-						if (innerIterations % _syncFlushConstants.SYNC_FLUSH_CHECK_INTERVAL === 0) {
-							const elapsedMs = (os.clock() - flushStartTime) * 1000;
-							if (elapsedMs >= _syncFlushConstants.MAX_SYNC_FLUSH_MS || shouldYieldToHost()) {
-								// Yield: save remaining callbacks and re-schedule.
-								if (syncQueue !== undefined) {
-									const remaining: SchedulerCallback[] = [];
-									// Include current callback if it wants to continue.
-									if (current !== undefined) {
-										remaining.push(current);
-									}
-									for (let j = i; j < queue.size(); j++) {
-										remaining.push(queue[j]);
-									}
-									syncQueue = remaining;
-								}
-								unstable_scheduleCallback(
-									SchedulerImmediatePriority,
-									flushSyncCallbackQueue as unknown as SchedulerTaskCallback
-								);
-								return;
-							}
-						}
 					} while (current !== undefined);
-
-					// Periodically check if we should yield to avoid script timeout.
-					if (i % _syncFlushConstants.SYNC_FLUSH_CHECK_INTERVAL === 0) {
-						const elapsedMs = (os.clock() - flushStartTime) * 1000;
-						if (elapsedMs >= _syncFlushConstants.MAX_SYNC_FLUSH_MS || shouldYieldToHost()) {
-							// Yield: save remaining callbacks and re-schedule.
-							if (syncQueue !== undefined) {
-								const remaining: SchedulerCallback[] = [];
-								for (let j = i; j < queue.size(); j++) {
-									remaining.push(queue[j]);
-								}
-								syncQueue = remaining;
-							}
-							unstable_scheduleCallback(
-								SchedulerImmediatePriority,
-								flushSyncCallbackQueue as unknown as SchedulerTaskCallback
-							);
-							return;
-						}
-					}
 				}
 			});
 		};

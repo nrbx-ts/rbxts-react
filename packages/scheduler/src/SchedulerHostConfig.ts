@@ -171,7 +171,7 @@ export function cancelHostCallback(): void {
  * @param ms - Delay in milliseconds.
  */
 export function requestHostTimeout(callback: (currentTime: number) => void, ms: number): void {
-	taskTimeoutID = task.delay(ms, () => {
+	taskTimeoutID = task.delay(ms / 1000, () => {
 		callback(getCurrentTime());
 	});
 }
