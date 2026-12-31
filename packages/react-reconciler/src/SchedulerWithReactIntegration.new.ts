@@ -49,6 +49,9 @@ const MAX_SYNC_FLUSH_MS = 3000;
 /** Check interval - how often to check for yield during sync flush. */
 const SYNC_FLUSH_CHECK_INTERVAL = 10;
 
+/** Reference the constants to prevent dead code elimination by roblox-ts. */
+const _syncFlushConstants = { MAX_SYNC_FLUSH_MS, SYNC_FLUSH_CHECK_INTERVAL };
+
 export type SchedulerCallback = (isSync: boolean) => SchedulerCallback | void;
 
 type SchedulerCallbackOptions = { timeout?: number };
@@ -186,9 +189,9 @@ function flushSyncCallbackQueueImpl(): boolean {
 					} while (current !== undefined);
 
 					// Periodically check if we should yield to avoid script timeout.
-					if (i % SYNC_FLUSH_CHECK_INTERVAL === 0) {
+					if (i % _syncFlushConstants.SYNC_FLUSH_CHECK_INTERVAL === 0) {
 						const elapsedMs = (os.clock() - flushStartTime) * 1000;
-						if (elapsedMs >= MAX_SYNC_FLUSH_MS || shouldYieldToHost()) {
+						if (elapsedMs >= _syncFlushConstants.MAX_SYNC_FLUSH_MS || shouldYieldToHost()) {
 							// Yield: save remaining callbacks and re-schedule.
 							if (syncQueue !== undefined) {
 								const remaining: SchedulerCallback[] = [];
