@@ -9,7 +9,12 @@
 		"url": "https://github.com/ninjaninja140/rbxts-react.git",
 		"directory": "packages/react-tsconfig"
 	},
-	"keywords": ["roblox-ts", "react", "tsconfig", "nrbx"],
+	"keywords": [
+		"roblox-ts",
+		"react",
+		"tsconfig",
+		"nrbx"
+	],
 	"files": [
 		"tsconfig.base.json",
 		"tsconfig.json",

@@ -1,6 +1,6 @@
 {
 	"name": "@ninjaninja140/roblox-ts-react",
-	"version": "19.0.21",
+	"version": "19.0.22",
 	"author": "ninjaninja140",
 	"private": true,
 	"workspaces": ["packages/*"],
