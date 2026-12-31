@@ -9,8 +9,8 @@
 
 /// <reference types="@rbxts/types" />
 
-import { __YOLO__ } from '@nrbx/react-globals';
-import { describeError, invariant, ReactFeatureFlags } from '@nrbx/react-shared';
+import { __YOLO__, __DEV__ } from '@nrbx/react-globals';
+import { describeError, invariant, ReactFeatureFlags, console } from '@nrbx/react-shared';
 import {
 	ImmediatePriority as SchedulerImmediatePriority,
 	LowPriority as SchedulerLowPriority,
@@ -192,14 +192,17 @@ function flushSyncCallbackQueueImpl(): boolean {
 						current = current(isSync) as SchedulerCallback | undefined;
 						innerIterations += 1;
 						// Force yield if a single callback exceeds max iterations (infinite chain protection).
+						// Do NOT re-queue the current callback - it would just restart at 0 iterations.
 						if (innerIterations >= _syncFlushConstants.MAX_CALLBACK_ITERATIONS) {
-							// Yield: save remaining callbacks and re-schedule.
+							if (__DEV__) {
+								console.error(
+									`Callback exceeded ${_syncFlushConstants.MAX_CALLBACK_ITERATIONS} iterations; ` +
+									`dropping to prevent infinite loop. This is likely a bug in the callback.`
+								);
+							}
+							// Drop the current callback, keep remaining queue.
 							if (syncQueue !== undefined) {
 								const remaining: SchedulerCallback[] = [];
-								// Include current callback if it wants to continue.
-								if (current !== undefined) {
-									remaining.push(current);
-								}
 								for (let j = i; j < queue.size(); j++) {
 									remaining.push(queue[j]);
 								}
