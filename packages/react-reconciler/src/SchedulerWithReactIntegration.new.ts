@@ -184,8 +184,33 @@ function flushSyncCallbackQueueImpl(): boolean {
 				for (const callback of queue) {
 					i += 1;
 					let current: SchedulerCallback | undefined = callback;
+					let innerIterations = 0;
 					do {
 						current = current(isSync) as SchedulerCallback | undefined;
+						innerIterations += 1;
+						// Yield check inside callback chain to prevent infinite inner loop.
+						if (innerIterations % _syncFlushConstants.SYNC_FLUSH_CHECK_INTERVAL === 0) {
+							const elapsedMs = (os.clock() - flushStartTime) * 1000;
+							if (elapsedMs >= _syncFlushConstants.MAX_SYNC_FLUSH_MS || shouldYieldToHost()) {
+								// Yield: save remaining callbacks and re-schedule.
+								if (syncQueue !== undefined) {
+									const remaining: SchedulerCallback[] = [];
+									// Include current callback if it wants to continue.
+									if (current !== undefined) {
+										remaining.push(current);
+									}
+									for (let j = i; j < queue.size(); j++) {
+										remaining.push(queue[j]);
+									}
+									syncQueue = remaining;
+								}
+								unstable_scheduleCallback(
+									SchedulerImmediatePriority,
+									flushSyncCallbackQueue as unknown as SchedulerTaskCallback
+								);
+								return;
+							}
+						}
 					} while (current !== undefined);
 
 					// Periodically check if we should yield to avoid script timeout.
