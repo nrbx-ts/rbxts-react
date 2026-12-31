@@ -49,8 +49,11 @@ const MAX_SYNC_FLUSH_MS = 3000;
 /** Check interval - how often to check for yield during sync flush. */
 const SYNC_FLUSH_CHECK_INTERVAL = 10;
 
+/** Maximum iterations per callback before forcing yield (prevents infinite callback chains). */
+const MAX_CALLBACK_ITERATIONS = 1000;
+
 /** Reference the constants to prevent dead code elimination by roblox-ts. */
-const _syncFlushConstants = { MAX_SYNC_FLUSH_MS, SYNC_FLUSH_CHECK_INTERVAL };
+const _syncFlushConstants = { MAX_SYNC_FLUSH_MS, SYNC_FLUSH_CHECK_INTERVAL, MAX_CALLBACK_ITERATIONS };
 
 export type SchedulerCallback = (isSync: boolean) => SchedulerCallback | void;
 
@@ -188,6 +191,26 @@ function flushSyncCallbackQueueImpl(): boolean {
 					do {
 						current = current(isSync) as SchedulerCallback | undefined;
 						innerIterations += 1;
+						// Force yield if a single callback exceeds max iterations (infinite chain protection).
+						if (innerIterations >= _syncFlushConstants.MAX_CALLBACK_ITERATIONS) {
+							// Yield: save remaining callbacks and re-schedule.
+							if (syncQueue !== undefined) {
+								const remaining: SchedulerCallback[] = [];
+								// Include current callback if it wants to continue.
+								if (current !== undefined) {
+									remaining.push(current);
+								}
+								for (let j = i; j < queue.size(); j++) {
+									remaining.push(queue[j]);
+								}
+								syncQueue = remaining;
+							}
+							unstable_scheduleCallback(
+								SchedulerImmediatePriority,
+								flushSyncCallbackQueue as unknown as SchedulerTaskCallback
+							);
+							return;
+						}
 						// Yield check inside callback chain to prevent infinite inner loop.
 						if (innerIterations % _syncFlushConstants.SYNC_FLUSH_CHECK_INTERVAL === 0) {
 							const elapsedMs = (os.clock() - flushStartTime) * 1000;
